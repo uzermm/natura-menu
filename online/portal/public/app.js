@@ -417,8 +417,8 @@ function renewPrintSession(){
 }
 function applyState(next){overviewFingerprint=JSON.stringify([next.overview||next.orders,next.accounts.map(a=>[a.id,a.label,a.stores,a.environment])]);state=next;document.dispatchEvent(new Event('online:state'));connected=true;renewPrintSession();const fresh=newOrders(state);void alertOrders(fresh);if(autoPrintEnabled())for(const order of fresh)void queueReceipt(order,true);}
 async function pollState(){if(stopped)return;if(polling){pollAgain=true;return;}clearTimeout(pollTimer);polling=true;try{applyState(await api('/api/state'));}catch{connected=false;}finally{polling=false;render();const delay=pollAgain?0:connected&&state.busy?2000:liveOnline?60000:state.interval*1000;pollAgain=false;pollTimer=setTimeout(pollState,delay);}}
-let liveOnline=false,onlineEvents;
-function connectOnline(){if(onlineEvents||!('EventSource' in window))return;onlineEvents=new EventSource('/api'+'/online-events');onlineEvents.onopen=()=>{liveOnline=true;};onlineEvents.onmessage=()=>{liveOnline=true;void pollState();};onlineEvents.onerror=()=>{liveOnline=false;};}
+let liveOnline=false,onlineEvents,onlineReadTimer;
+function connectOnline(){if(onlineEvents||!('EventSource' in window))return;onlineEvents=new EventSource('/api'+'/online-events');onlineEvents.onopen=()=>{liveOnline=true;};onlineEvents.onmessage=event=>{liveOnline=true;let data;try{data=JSON.parse(event.data);}catch{}if(data?.type==='health'&&data.statuses){for(const account of state.accounts)if(data.statuses[account.id])account.status=data.statuses[account.id];render();return;}clearTimeout(onlineReadTimer);onlineReadTimer=setTimeout(()=>void pollState(),40);};onlineEvents.onerror=()=>{liveOnline=false;};}
 function wakeOnline(){if(document.hidden)return;currentStateRequest?.abort();onlineEvents?.close();onlineEvents=null;liveOnline=false;connectOnline();void pollState();}
 document.addEventListener('visibilitychange',wakeOnline);window.addEventListener('pageshow',wakeOnline);window.addEventListener('online',wakeOnline);window.addEventListener('pagehide',()=>{onlineEvents?.close();onlineEvents=null;liveOnline=false;});connectOnline();void pollState();render();
 

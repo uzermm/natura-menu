@@ -27,13 +27,31 @@ async function context(env,store){
  const config=await loadConfig(env,store);
  const restaurantData=await store.get('restaurant-info',{}),closureData=await store.get('restaurant-closures',{});
  const closures=a=>Object.fromEntries(Object.entries(closureData).filter(([key])=>key.startsWith(a.id+':')).map(([key,p])=>[key,{until:p.until??null,state:p.state,error:p.error||''}]));
- let orders=await store.get('orders',[]),statuses=await store.get('statuses',{}),history=await store.get('order-history',[]);
+ let orders=await store.snapshot('orders',[]),statuses=await store.get('statuses',{});let reviewService;
  const persistConfig=async()=>store.set('config',await seal(config,env.DATA_KEY));
  const refresh=async(account,id)=>{const fresh=await fetchPackage(account,id),old=orders.find(o=>o.id===fresh.id);const merged=old&&Number(old.modifiedAt)>Number(fresh.modifiedAt)?old:{...fresh,firstSeenAt:old?.firstSeenAt||Date.now()};orders=[...orders.filter(o=>o.id!==merged.id),merged];await store.set('orders',orders);await store.set('orders-revision',crypto.randomUUID());return merged;};
- const actions=createOrderActions({initial:await store.get('pending',{}),getOrder:id=>orders.find(o=>o.id===id),getAccount:id=>config.accounts.find(a=>a.id===id),refresh,send:(a,id,action)=>updatePackage(a,id,action,{preparationTime:15}),persist:v=>store.set('pending',v),record:async entry=>{history=[...history,entry].slice(-500);await store.set('order-history',history);}});
- const reviews=createReviewService({initial:await store.get('reviews',{}),getGroups:()=>restaurantGroups(config.accounts,orders),getAccount:id=>config.accounts.find(a=>a.id===id),persist:v=>store.set('reviews',v)});
- async function sync(force=false){await mapConcurrent(config.accounts,2,async a=>{const prev=statuses[a.id]||{};if(!force&&prev.nextAt>Date.now()+(prev.state==='ok'?1000:0))return;try{const end=Date.now(),rows=await fetchPackages(a,{start:prev.cursor?prev.cursor-300000:end-48*3600000,end});const map=new Map(orders.map(o=>[o.id,o]));for(const o of rows){const old=map.get(o.id);if(!old||Number(o.modifiedAt)>=Number(old.modifiedAt))map.set(o.id,{...o,firstSeenAt:old?.firstSeenAt||Date.now()});}const next=[...map.values()].filter(o=>!o.createdAt||o.createdAt>Date.now()-30*86400000);if(JSON.stringify(next)!==JSON.stringify(orders)){orders=next;await store.set('orders',orders);await store.set('orders-revision',crypto.randomUUID());}if(env.ORDERS_OBSERVED){const groups=restaurantGroups(config.accounts,next),observed=rows.map(row=>({...row,restaurant:groups.find(group=>group.accountId===row.accountId&&group.storeId===row.storeId)?.name||row.restaurant}));env.ORDERS_OBSERVED(observed);}statuses[a.id]={state:'ok',message:'Bağlantı başarılı · '+rows.length+' paket alındı',lastSuccess:Date.now(),lastAttempt:end,cursor:end,coverageSince:prev.coverageSince||end-48*3600000,nextAt:end+ORDER_REFRESH_SECONDS*1000,failures:0};}catch(e){const failures=(prev.failures||0)+1;statuses[a.id]={...prev,state:'error',message:e.name==='TimeoutError'?'API yanıt süresi aşıldı.':e.message,failures,nextAt:Date.now()+Math.max(e.retryAfter||0,Math.min(900,30*2**Math.min(failures,5)))*1000};}await store.set('statuses',statuses);env.ONLINE_CHANGED?.();});await actions.reconcile(orders);}
- async function backup(force=false){let info=await store.get('backup-info',{engine:'Sites D1',backups:0,lastBackup:null,lastBackupAt:null});if(!force&&info.lastBackupAt>Date.now()-3600000)return info;const name='portal-'+new Date().toISOString()+'.json';const snapshot={version:1,createdAt:Date.now(),owner:await store.get('owner',null),authUsers:(await env.DB.prepare('SELECT * FROM auth_users').bind().all()).results,config:await seal(config,env.DATA_KEY),orders,statuses,reviews:await store.get('reviews',{}),pending:await store.get('pending',{}),history};await env.BUCKET.put('backups/'+name,JSON.stringify(snapshot),{httpMetadata:{contentType:'application/json'}});const objects=(await env.BUCKET.list({prefix:'backups/'})).objects.sort((a,b)=>b.uploaded-a.uploaded);for(const old of objects.slice(48))await env.BUCKET.delete(old.key);info={engine:'Sites D1 + R2',backups:Math.min(objects.length,48),lastBackup:name,lastBackupAt:Date.now()};await store.set('backup-info',info);return info;}
+ const actions=createOrderActions({initial:await store.get('pending',{}),getOrder:id=>orders.find(o=>o.id===id),getAccount:id=>config.accounts.find(a=>a.id===id),refresh,send:(a,id,action)=>updatePackage(a,id,action,{preparationTime:15}),persist:async v=>{await store.set('pending',v);env.ONLINE_CHANGED?.();},record:async entry=>{const history=[...await store.get('order-history',[]),entry].slice(-500);await store.set('order-history',history);}});
+ async function reviews(){return reviewService??=createReviewService({initial:await store.get('reviews',{}),getGroups:()=>restaurantGroups(config.accounts,orders),getAccount:id=>config.accounts.find(a=>a.id===id),persist:v=>store.set('reviews',v)});}
+
+ async function sync(force=false){
+  const map=new Map(orders.map(o=>[o.id,o]));let dirty=false,processed=false,statusChanged=false,writes=Promise.resolve();
+  for(const [id,order]of map)if(order.createdAt&&order.createdAt<Date.now()-30*86400000){map.delete(id);dirty=true;}
+  const commitRows=rows=>{const work=writes.then(async()=>{
+   for(const row of rows){const old=map.get(row.id);if(old&&Number(old.modifiedAt)>Number(row.modifiedAt))continue;const next={...row,firstSeenAt:old?.firstSeenAt||Date.now()};if(!old||JSON.stringify(old)!==JSON.stringify(next)){map.set(row.id,next);dirty=true;}}
+   if(dirty){orders=[...map.values()];await store.set('orders',orders);await store.set('orders-revision',crypto.randomUUID());dirty=false;env.ONLINE_CHANGED?.();}
+   if(rows.length&&env.ORDERS_OBSERVED){const names=new Map(restaurantGroups(config.accounts,rows).map(g=>[g.id,g.name]));env.ORDERS_OBSERVED(rows.map(row=>({...row,restaurant:names.get(row.accountId+':'+row.storeId)||row.restaurant})));}
+  });writes=work.catch(()=>{});return work;};
+  await mapConcurrent(config.accounts,2,async a=>{const prev=statuses[a.id]||{};if(!force&&prev.nextAt>Date.now()+(prev.state==='ok'?1000:0))return;processed=true;
+   try{const end=Date.now(),rows=await fetchPackages(a,{start:prev.cursor?prev.cursor-300000:end-48*3600000,end});await commitRows(rows);statuses[a.id]={state:'ok',message:'Bağlantı başarılı · '+rows.length+' paket alındı',lastSuccess:Date.now(),lastAttempt:end,cursor:end,coverageSince:prev.coverageSince||end-48*3600000,nextAt:end+ORDER_REFRESH_SECONDS*1000,failures:0};}
+   catch(e){const failures=(prev.failures||0)+1;statuses[a.id]={...prev,state:'error',message:e.name==='TimeoutError'?'API yanıt süresi aşıldı.':e.message,failures,nextAt:Date.now()+Math.max(e.retryAfter||0,Math.min(900,30*2**Math.min(failures,5)))*1000};}
+   if(prev.state!==statuses[a.id].state)statusChanged=true;
+  });
+  await writes;if(dirty)await commitRows([]);
+  if(processed){await store.set('statuses',statuses);env.ONLINE_HEALTH?.(statuses);if(statusChanged)env.ONLINE_CHANGED?.();}
+  await actions.reconcile(orders);
+ }
+
+ async function backup(force=false){let info=await store.get('backup-info',{engine:'Sites D1',backups:0,lastBackup:null,lastBackupAt:null});if(!force&&info.lastBackupAt>Date.now()-3600000)return info;const name='portal-'+new Date().toISOString()+'.json';const snapshot={version:1,createdAt:Date.now(),owner:await store.get('owner',null),authUsers:(await env.DB.prepare('SELECT * FROM auth_users').bind().all()).results,config:await seal(config,env.DATA_KEY),orders,statuses,reviews:await store.get('reviews',{}),pending:await store.get('pending',{}),history:await store.get('order-history',[])};await env.BUCKET.put('backups/'+name,JSON.stringify(snapshot),{httpMetadata:{contentType:'application/json'}});const objects=(await env.BUCKET.list({prefix:'backups/'})).objects.sort((a,b)=>b.uploaded-a.uploaded);for(const old of objects.slice(48))await env.BUCKET.delete(old.key);info={engine:'Sites D1 + R2',backups:Math.min(objects.length,48),lastBackup:name,lastBackupAt:Date.now()};await store.set('backup-info',info);return info;}
  const safe=a=>({id:a.id,label:a.label,supplierId:a.supplierId,environment:a.environment,agentName:a.agentName,executorEmail:a.executorEmail,stores:a.stores,configured:!!a.apiKey,restaurantInfo:restaurantData[a.id]||null,closures:closures(a),status:statuses[a.id]||{state:'waiting',message:'Kontrol bekleniyor.'}});
  return {config,persistConfig,sync,backup,actions,reviews,safe,async state(user){const revision=await store.get('orders-revision','legacy'),key=JSON.stringify([revision,dayKey(Date.now()),config.accounts.map(a=>[a.id,a.label,a.environment,a.stores])]);let cache=overviewCache.get(env.DB);if(cache?.key!==key){cache={key,value:orderOverview(config.accounts,orders)};overviewCache.set(env.DB,cache);}return {orderGroups:restaurantGroups(config.accounts,orders),orderWindow:{mode:'recent',revision},overview:cache.value,user,accounts:config.accounts.map(a=>user.role==='admin'?safe(a):{id:a.id,label:a.label,stores:a.stores,environment:a.environment,restaurantInfo:restaurantData[a.id]||null,closures:closures(a),status:safe(a).status}),orders:recentOrders(orders),interval:ORDER_REFRESH_SECONDS,busy:false,canManageOrders:true,canUseReviews:true,orderActions:actions.snapshot(),settings:{preparationWarningMinutes:15},...(user.role==='admin'?{storage:await store.get('backup-info',null)}:{}),serverTime:Date.now()};},async remove(id){config.accounts=config.accounts.filter(a=>a.id!==id);await persistConfig();orders=orders.filter(o=>o.accountId!==id);await store.set('orders',orders);await store.set('orders-revision',crypto.randomUUID());delete statuses[id];await store.set('statuses',statuses);}};
 }
@@ -41,7 +59,7 @@ async function context(env,store){
 const restaurantSyncs=new WeakMap();
 export async function syncRestaurantInformation(env){
  if(restaurantSyncs.has(env))return restaurantSyncs.get(env);
- const work=(async()=>{const store=storage(env),lease=await store.lock('restaurant-info');if(!lease)return;try{const config=await loadConfig(env,store),service=createRestaurantService({initial:await store.get('restaurant-info',{}),persist:value=>store.set('restaurant-info',value)});await service.sync(config.accounts);env.ONLINE_CHANGED?.();}finally{await store.unlock(lease,'restaurant-info');}})();
+ const work=(async()=>{const store=storage(env),lease=await store.lock('restaurant-info');if(!lease)return;try{const config=await loadConfig(env,store),service=createRestaurantService({initial:await store.get('restaurant-info',{}),persist:async value=>{await store.set('restaurant-info',value);env.ONLINE_CHANGED?.();}});await service.sync(config.accounts);}finally{await store.unlock(lease,'restaurant-info');}})();
  restaurantSyncs.set(env,work);try{await work;}finally{restaurantSyncs.delete(env);}
 }
 export async function syncPushOrders(env, since) {
@@ -50,9 +68,9 @@ export async function syncPushOrders(env, since) {
  try {
   const c=await context(env,store);
   await c.sync();
-  await c.backup().catch(async()=>{const info=await store.get('backup-info',{});await store.set('backup-info',{...info,error:'Yedek alınamadı. Tekrar denenecek.'});});
+  if(!env.UNIFIED_BACKUPS)await c.backup().catch(async()=>{const info=await store.get('backup-info',{});await store.set('backup-info',{...info,error:'Yedek alınamadı. Tekrar denenecek.'});});
   const now=Date.now();
-  const orders=await store.get('orders',[]);
+  const orders=await store.snapshot('orders',[]);
   const groups=restaurantGroups(c.config.accounts,orders);
   const namedOrders=orders.map(order=>({
    ...order,
@@ -136,10 +154,10 @@ export async function handle(request,env,ctx){
    const c=await context(env,store);
    if(path==='/api/state'&&request.method==='GET'){if(!env.STATE_FROM_BACKGROUND){await c.sync();await c.backup().catch(async()=>{const info=await store.get('backup-info',{});await store.set('backup-info',{...info,error:'Bulut yedeği alınamadı. Tekrar deneyin.'});});}return json(await c.state(user));}
    if(path==='/api/sync'&&request.method==='POST'){const last=await store.get('manual-sync',0);if(Date.now()-last<10000)return json({ok:true,cached:true});await store.set('manual-sync',Date.now());await c.sync(true);return json({ok:true});}
-   if(path==='/api/reviews'&&request.method==='GET'||path==='/api/reviews/sync'&&request.method==='POST')return json(await c.reviews.sync(request.method==='POST'));
+   if(path==='/api/reviews'&&request.method==='GET'||path==='/api/reviews/sync'&&request.method==='POST')return json(await (await c.reviews()).sync(request.method==='POST'));
    let input={};if(['POST','PUT','PATCH'].includes(request.method)){const text=await request.text();if(new TextEncoder().encode(text).length>65536)throw fail('İstek çok büyük.');input=text?JSON.parse(text):{};}
    if(orderRoute&&request.method==='POST')return json(await c.actions.run(decodeURIComponent(orderRoute[1]),input.action,user));
-   if(answerRoute&&request.method==='POST')return json(await c.reviews.answer(decodeURIComponent(answerRoute[1]),input.text,user));
+   if(answerRoute&&request.method==='POST')return json(await (await c.reviews()).answer(decodeURIComponent(answerRoute[1]),input.text,user));
    if(path==='/api/accounts'&&request.method==='POST'){const old=c.config.accounts.find(a=>a.id===input.id),a=validate(input,old);if(c.config.accounts.some(v=>v.id!==a.id&&v.supplierId===a.supplierId&&v.environment===a.environment))throw fail('Bu hesap zaten kayıtlı.');c.config.accounts=[...c.config.accounts.filter(v=>v.id!==a.id),a];await c.persistConfig();return json({account:c.safe(a)});}
    if(path.startsWith('/api/accounts/')&&request.method==='DELETE'){await c.remove(decodeURIComponent(path.split('/').pop()));return json({ok:true});}
    if(path==='/api/backup'&&request.method==='POST')return json(await c.backup(true));

@@ -77,7 +77,7 @@ Kullanıcı yönetimi `/api/admin/users` üzerinden yapılır. Eski ayrı çalı
 
 ## Sipariş, oturum ve bildirim güncellemesi — 19 Kasım 2026
 
-- Trendyol sorgusu sunucuda ortak 15 saniyelik döngüyle sürer. Panel /api/online-events üzerinden yalnız değişiklik sinyali alır ve kayıtlı durumu hemen okur. Durum okuma yeni bir Trendyol sorgusu/yedekleme başlatmaz; otomatik online yedekleme arka plan döngüsünde saatlik sınırıyla korunur. Olay bağlantısı yoksa 15 saniyelik yedek sorgulama, sağlıklı bağlantıda 60 saniyelik kontrol kullanılır.
+- Trendyol sorgusu sunucuda ortak 15 saniyelik döngüyle sürer. Panel /api/online-events üzerinden yalnız değişiklik sinyali alır ve kayıtlı durumu hemen okur. Durum okuma yeni bir Trendyol sorgusu/yedekleme başlatmaz; otomatik yedekleme tek günlük birleşik planla iki veritabanını, görselleri ve anahtarları birlikte korur. Eski saatlik online yedekler silinmez; birleşik sürümde ikinci otomatik yedek döngüsü çalışmaz. Olay bağlantısı yoksa 15 saniyelik yedek sorgulama, sağlıklı bağlantıda 60 saniyelik kontrol kullanılır.
 - Ekrana dönüş, pageshow ve internetin geri gelmesi online akışı yeniden bağlar. Takılı kalan durum okuması iptal edilir; mutasyonlar tekrar gönderilmez. Veri isteklerinin süre sınırı ve birleştirilmiş yenileme kuyruğu vardır.
 - Oturum ömrü 12 saat olarak korunur. Kullanım sırasında 5 dakikada bir ve ekrana dönüşte /api/auth/session ile geçerli oturum yenilenir. Süresi dolmuş, pasifleştirilmiş veya silinmiş hesap yenilenemez. Yeni kök panel adresinde de 401 girişe yönlendirir. Telefonun işletim sistemi ekran kilitliyken tarayıcı bağlantısını uyutabilir; push bildirimleri ayrı servis üzerinden yürür.
 - Kafe Yazdır/Önizle işlemleri mevcut panelde fiş penceresi açar. Fiş biçimi, kâğıt tercihi ve baskı çağrısı korunur. Fiş yalnız aynı kaynaktaki panelde çerçevelenebilir. Online otomatik baskı değişmez ve kafe ekranları açıkken de çalışır.
@@ -126,3 +126,11 @@ Online mobil bildirimler alıcı bazında kalıcı kuyrukta tutulur. Geçici hat
 Sistem ekranı süreç belleği, süreç CPU kullanımı, boş disk ve son senkronizasyon süresini gösterir. Bunlar bütün sunucunun kaynak kullanımını temsil etmez.
 
 Yedek, ayrı geçici klasöre kopyalanarak integrity_check ve kayıtlı bağlantı varsa şifre çözme kontrolünden geçer. İkinci kopya dosyalarının SHA-256 değerleri doğrulanır. Ayrı konum için Dokploy'da bağımsız depolama bağlanmalı ve BACKUP_COPY_DIR bu konuma ayarlanmalıdır; aynı sunucudaki başka klasör tek başına sunucu kaybına karşı koruma değildir.
+
+## Kaynak tüketimi
+
+- Sipariş geçmişi en fazla 8 MB'lık tek, salt okunur ortak önbellekten okunur. Sipariş yazımı veya başka SQLite bağlantısından gelen değişiklik önbelleği geçersiz kılar.
+- Yorumlar ve işlem geçmişi sipariş durumu okunurken yüklenmez.
+- Boş push kuyruğu sipariş geçmişini okumaz; bildirim geçmişi temizliği saatte bir çalışır.
+- Sipariş değişikliği tam veri sinyali, yalnız bağlantı kontrolü ise küçük bir sağlık mesajı üretir. Yakın aralıklı değişiklik sinyalleri istemcide birleştirilir.
+- 15 saniyelik Trendyol sorgusu ve sipariş geldiğinde hemen bildirim gönderimi korunur.

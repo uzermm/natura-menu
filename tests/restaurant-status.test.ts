@@ -25,3 +25,5 @@ test('several branches under one account keep their own open status and hours; f
  const branches=branchConnectionStatuses([base],[]);assert.equal(branches.length,2);assert.deepEqual(branches.map(b=>b.restaurant.workingStatus),['OPEN','CLOSED']);assert.equal(branches[1].state,'ok');assert.equal(branches[1].name,'Dürüm');assert.equal(branchConnectionStatuses([{...base,stores:[]}],[]).length,2);
 });
 
+
+test('metadata timers do not rewrite cached records when no refresh is due',async()=>{let writes=0;const service=createRestaurantService({persist:async()=>{writes++;},fetchRows:async()=>[],now:()=>1000});await service.sync([account]);await service.sync([account]);await service.sync([account]);assert.equal(writes,1);});

@@ -17,7 +17,7 @@ export function createTelegram(origin, {fetchImpl=fetch,performOrderAction,getSn
   // A send interrupted by a restart may already have reached Telegram.
   sqlite.prepare("UPDATE telegram_orders SET status='uncertain' WHERE status='sending'").run();
   const update = sqlite.prepare('UPDATE telegram_orders SET status=?,next_at=? WHERE order_id=? AND chat_id=?');
-  let running = false;
+  let running = false,nextCleanup=0;
   let drainAgain = false;
   let lastTestAt = 0;
 
@@ -116,7 +116,7 @@ export function createTelegram(origin, {fetchImpl=fetch,performOrderAction,getSn
       return {ok:true, chatId:String(message.chat.id), messageId:message.message_id};
     },
     enqueue(orders, courierOrders = []) {
-      if (!enabled) return;
+      if (!enabled || !orders.length&&!courierOrders.length) return;
       transaction(() => {
         const insert = sqlite.prepare('INSERT OR IGNORE INTO telegram_orders(order_id,chat_id,payload,next_at,created_at) VALUES(?,?,?,?,?)');
         for (const order of orders) {
@@ -151,7 +151,7 @@ export function createTelegram(origin, {fetchImpl=fetch,performOrderAction,getSn
           }
         }
         }
-        sqlite.prepare("DELETE FROM telegram_orders WHERE status IN ('sent','failed','uncertain') AND created_at<?").run(Date.now() - 30 * 86400000);
+        if(Date.now()>=nextCleanup){sqlite.prepare("DELETE FROM telegram_orders WHERE status IN ('sent','failed','uncertain') AND created_at<?").run(Date.now()-30*86400000);nextCleanup=Date.now()+3600000;}
         await buttons.synchronize();
       } finally {
         running = false;

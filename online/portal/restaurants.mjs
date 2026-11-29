@@ -24,9 +24,9 @@ export function createRestaurantService({initial={},persist,fetchRows=fetchResta
  let data=initial,busy=false;
  return {snapshot:()=>data,async sync(accounts){
   if(busy)return data;busy=true;
-  try{await mapConcurrent(accounts,2,async account=>{const previous=data[account.id]||{},at=now();if(previous.nextAt>at)return;
+  try{let changed=false;await mapConcurrent(accounts,2,async account=>{const previous=data[account.id]||{},at=now();if(previous.nextAt>at)return;
    let patch;try{const stores=await fetchRows(account);patch={stores,checkedAt:now(),attemptedAt:at,nextAt:now()+60000,error:''};}catch(error){patch={...previous,attemptedAt:at,nextAt:now()+Math.max(60000,error.retryAfter||0),error:String(error.message||'Restoran bilgisi alınamadı.').slice(0,300)};}
-   data={...data,[account.id]:patch};
-  });const ids=new Set(accounts.map(a=>a.id));data=Object.fromEntries(Object.entries(data).filter(([id])=>ids.has(id)));await persist(data);return data;}finally{busy=false;}
+   data={...data,[account.id]:patch};changed=true;
+  });const ids=new Set(accounts.map(a=>a.id));const filtered=Object.fromEntries(Object.entries(data).filter(([id])=>ids.has(id)));if(Object.keys(filtered).length!==Object.keys(data).length)changed=true;data=filtered;if(changed)await persist(data);return data;}finally{busy=false;}
  }};
 }

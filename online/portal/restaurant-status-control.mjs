@@ -49,5 +49,5 @@ export async function processRestaurantClosures({store,accounts,fetchRows=fetchR
    const fresh=await fetchRows(account),actual=fresh.find(r=>r.id===plan.storeId);await cacheRows(store,account,fresh,now());if(actual?.workingStatus==='OPEN'){plan.state='completed';plan.error='';}else plan.nextAt=now()+60000;
   }catch(e){plan.error='Otomatik açma kontrolü: '+e.message;plan.nextAt=now()+60000;changed=true;}
  }
- if(changed)await store.set('restaurant-closures',plans);
+ if(changed)await store.set('restaurant-closures',plans);return changed;
 }

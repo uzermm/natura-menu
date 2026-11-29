@@ -29,7 +29,9 @@ for (const name of readdirSync(new URL('../drizzle/', import.meta.url)).filter(n
   });
 }
 
+const dataVersion=sqlite.prepare('PRAGMA data_version');
 export const DB = {
+  cacheVersion:()=>dataVersion.get().data_version,
   prepare(sql) {
     return {
       bind(...args) {

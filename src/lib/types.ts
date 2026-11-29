@@ -11,5 +11,6 @@ export interface Campaign { item_id:string; variant:string; price:number; title?
 export interface Settings { version?:number; table_count:number; address:string; hours:string; campaign:Campaign|null; }
 export interface WaiterCall { id:string; table_number:number; created_at:string; resolved_at:string|null }
 export interface MenuData { categories:Category[]; settings:Settings }
-export const money=(cents:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:cents%100?2:0}).format(cents/100);
+const wholeCurrency=new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:0}),decimalCurrency=new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2});
+export const money=(cents:number)=>(cents%100?decimalCurrency:wholeCurrency).format(cents/100);
 export function thumbnail(url:string) { return url.replace(/\.webp$/, '-sm.webp'); }

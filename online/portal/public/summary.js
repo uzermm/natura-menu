@@ -1,13 +1,14 @@
 import {discountEntryAmount} from './product-pricing.js';
-export const dayKey=n=>n?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(Number(n)):'';
-export function inPeriod(order,period,now=Date.now()) {
- if(period==='all')return true;
- const today=dayKey(now), d=dayKey(order.createdAt);
- const midnight=Date.parse(`${today}T00:00:00+03:00`);
- if(period==='yesterday')return d===dayKey(midnight-86400000);
- if(period==='week')return d>=dayKey(midnight-6*86400000)&&d<=today;
- return d===today;
+const dayFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'});
+export const dayKey=n=>n?dayFormatter.format(Number(n)):'';
+export function periodFilter(period,now=Date.now()) {
+ if(period==='all')return ()=>true;
+ const midnight=Date.parse(dayKey(now)+'T00:00:00+03:00');
+ const start=period==='yesterday'?midnight-86400000:period==='week'?midnight-6*86400000:midnight;
+ const end=period==='yesterday'?midnight:midnight+86400000;
+ return order=>{const at=Number(order.createdAt);return !!order.createdAt&&at>=start&&at<end;};
 }
+export function inPeriod(order,period,now=Date.now()) {return periodFilter(period,now)(order);}
 export function restaurantGroups(accounts,orders) {
  const groups=new Map();
  for(const a of accounts){

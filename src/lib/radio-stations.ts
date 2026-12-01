@@ -19,30 +19,6 @@ export const radioStations:RadioStation[]=[
     "url": "https://icecast.radiofrance.fr/fipgroove-midfi.mp3"
   },
   {
-    "id": "soma-groove",
-    "name": "SomaFM Groove Salad",
-    "tags": "Chill • Ambient • Kafe",
-    "url": "https://ice1.somafm.com/groovesalad-128-mp3"
-  },
-  {
-    "id": "soma-secret",
-    "name": "SomaFM Secret Agent",
-    "tags": "Lounge • Downtempo",
-    "url": "https://ice1.somafm.com/secretagent-128-mp3"
-  },
-  {
-    "id": "soma-lush",
-    "name": "SomaFM Lush",
-    "tags": "Sakin Vokal • Mellow",
-    "url": "https://ice1.somafm.com/lush-128-mp3"
-  },
-  {
-    "id": "rp-main",
-    "name": "Radio Paradise Main Mix",
-    "tags": "Eklektik • Rock • Akustik",
-    "url": "https://stream.radioparadise.com/aac-128"
-  },
-  {
     "id": "rp-mellow",
     "name": "Radio Paradise Mellow Mix",
     "tags": "Sakin Kafe • Akustik",

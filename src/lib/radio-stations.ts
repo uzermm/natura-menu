@@ -49,5 +49,29 @@ export const turkishStations:RadioStation[]=[
     "name": "Metro FM",
     "tags": "Yabancı pop",
     "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/METRO_FM_SC"
+  },
+  {
+    "id": "powerturk",
+    "name": "PowerTürk",
+    "tags": "Türkçe pop",
+    "url": "https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio"
+  },
+  {
+    "id": "powerturk-akustik",
+    "name": "PowerTürk Akustik",
+    "tags": "Türkçe akustik",
+    "url": "https://listen.powerapp.com.tr/powerturkakustik/mpeg/icecast.audio"
+  },
+  {
+    "id": "retroturk",
+    "name": "RetroTürk",
+    "tags": "Türkçe nostalji",
+    "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/RETROTURK_SC"
+  },
+  {
+    "id": "powerturk-slow",
+    "name": "PowerTürk Slow",
+    "tags": "Türkçe slow",
+    "url": "https://listen.powerapp.com.tr/powerturkslow/mpeg/icecast.audio"
   }
 ];

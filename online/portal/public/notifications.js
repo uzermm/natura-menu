@@ -36,6 +36,7 @@ export async function playOrderBell(context) {
    source.disconnect();
    bell.playing = false;
   };
+  if(parent!==window)parent.postMessage({type:'online:alert-sound',duration:Math.ceil(bell.buffer.duration*1000)+400},location.origin);
   source.start();
  } catch (error) {
   bell.playing = false;

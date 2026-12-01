@@ -8,13 +8,14 @@ import {radioStations,turkishStations,type RadioStation} from '@/lib/radio-stati
 // One native audio decoder, created only by a play gesture. No polling or analyser.
 export function RadioControl(){
  const [open,setOpen]=useState(false),[tab,setTab]=useState('cafe'),[selected,setSelected]=useState(radioStations[0].id),[volume,setVolume]=useState(50),[status,setStatus]=useState('Kapalı'),[active,setActive]=useState<RadioStation|null>(null),[error,setError]=useState('');
- const audio=useRef<HTMLAudioElement|null>(null),generation=useRef(0);
+ const audio=useRef<HTMLAudioElement|null>(null),generation=useRef(0),duckUntil=useRef(0),restoreTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),level=useRef(volume);level.current=volume;
+ useEffect(()=>{const alert=(event:Event)=>{const duration=Number((event as CustomEvent).detail?.duration);if(!Number.isFinite(duration))return;duckUntil.current=Math.max(duckUntil.current,Date.now()+Math.max(500,Math.min(30000,duration)));if(audio.current)audio.current.muted=true;clearTimeout(restoreTimer.current);restoreTimer.current=setTimeout(()=>{duckUntil.current=0;if(audio.current){audio.current.muted=false;audio.current.volume=level.current/100;}},duckUntil.current-Date.now());};window.addEventListener('natura:alert-sound',alert);return()=>{clearTimeout(restoreTimer.current);window.removeEventListener('natura:alert-sound',alert);};},[]);
  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem('natura-radio')||'{}');if([...radioStations,...turkishStations].some(s=>s.id===saved.station)){setSelected(saved.station);setTab(turkishStations.some(s=>s.id===saved.station)?'turkish':'cafe');}if(Number.isFinite(saved.volume))setVolume(Math.max(0,Math.min(100,saved.volume)));}catch{}return()=>{generation.current++;const a=audio.current;if(a){a.pause();a.removeAttribute('src');a.load();}};},[]);
  function stop(){generation.current++;const a=audio.current;if(a){a.pause();a.removeAttribute('src');a.load();}setActive(null);setStatus('Kapalı');setError('');}
  async function play(station:RadioStation){
   if(!station.url.startsWith('https://'))return;
   const token=++generation.current;setError('');setActive(station);setStatus('Bağlanıyor…');
-  const a=audio.current??new Audio();audio.current=a;a.preload='none';a.volume=volume/100;
+  const a=audio.current??new Audio();audio.current=a;a.preload='none';a.volume=volume/100;a.muted=duckUntil.current>Date.now();
   a.onplaying=()=>{if(token===generation.current)setStatus('Çalıyor');};
   a.onwaiting=()=>{if(token===generation.current)setStatus('Yayın bekleniyor…');};
   const failed=()=>{if(token!==generation.current)return;generation.current++;a.pause();a.removeAttribute('src');a.load();setActive(null);setStatus('Kapalı');setError('Yayın açılamadı veya bağlantı kesildi. Yeniden oynatabilir ya da başka kanal seçebilirsiniz.');};

@@ -10,6 +10,7 @@ export function OnlineWorkspace({view,active,onStatus,soundEnabled}:{view:View;a
  useEffect(()=>{
   function message(event:MessageEvent){
    if(event.origin!==location.origin||event.source!==frame.current?.contentWindow)return;
+   if(event.data?.type==='online:alert-sound'&&Number.isFinite(event.data.duration))window.dispatchEvent(new CustomEvent('natura:alert-sound',{detail:{duration:Math.max(500,Math.min(30000,event.data.duration))}}));
    if(event.data?.type==='online:ready')synchronize();
    if(event.data?.type==='online:context-applied'&&event.data.id===pending.current?.id){pending.current=null;clearInterval(retry.current);}
    if(event.data?.type==='online:height'&&Number.isFinite(event.data.height)&&['orders','reviews','settings'].includes(event.data.view)){const key=event.data.view as View,height=Math.max(1,Math.min(1000000,Math.ceil(event.data.height)));setHeights(previous=>previous[key]===height?previous:{...previous,[key]:height});}

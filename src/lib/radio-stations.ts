@@ -17,12 +17,6 @@ export const radioStations:RadioStation[]=[
     "name": "FIP Groove",
     "tags": "Soul • Funk • R&B",
     "url": "https://icecast.radiofrance.fr/fipgroove-midfi.mp3"
-  },
-  {
-    "id": "rp-mellow",
-    "name": "Radio Paradise Mellow Mix",
-    "tags": "Sakin Kafe • Akustik",
-    "url": "https://stream.radioparadise.com/mellow-128"
   }
 ];
 export const turkishStations:RadioStation[]=[

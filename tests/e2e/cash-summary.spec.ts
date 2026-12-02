@@ -7,4 +7,5 @@ test('daily cash separates remaining open tables and fits compact mobile and des
  const day=(await(await page.request.get('/api/pos/day')).json()).day;expect(day.open_tables_total).toBe(item.price*3);expect(day.open_tables_count).toBe(1);
  const money=(v:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:v%100?2:0}).format(v/100);
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:900});await page.goto('/admin?section=summary');const cards=page.getByLabel('Günlük kasa özeti',{exact:true});await expect(cards).toBeVisible();await expect(page.getByLabel('Açık masalar toplamı',{exact:true})).toContainText(money(item.price*3));await expect(page.getByLabel('Genel toplam toplamı',{exact:true})).toContainText(money(day.cash+day.card+day.meal_card+day.account+day.open_tables_total));expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.screenshot({path:'test-results/daily-cash-'+width+'.png'});}
+ await post({action:'pay',ticket_id:ticket.id,version:ticket.version,method:'cash',amount:ticket.remaining,reference:'',close:true});
 });

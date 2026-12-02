@@ -6,6 +6,7 @@ export type SidebarLink={id:string;label:string;icon:LucideIcon};
 const area=(id:string)=>id==='onlineOrders'||id==='onlineReviews'?'online':id==='settings'?'settings':'cafe';
 export function AdminSidebar({links,active,operator,onNavigate,onLogout,openCalls,busy,onClose}:{links:readonly SidebarLink[];active:string;operator:Operator;onNavigate:(id:string)=>void;onLogout:()=>void;openCalls:number;busy:boolean;onClose?:()=>void}){
  return <div className="kitchen-sidebar-inner">
+  <svg aria-hidden="true" width="0" height="0" style={{position:'absolute',pointerEvents:'none'}}><defs><filter id="natura-courier-yellow" colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.95294  0 0 0 0 0.80784  0 0 0 0 0.55686  0.44444 0.44444 0.44444 0 -0.33333"/></filter></defs></svg>
   {onClose&&<button type="button" className="kitchen-menu-close" aria-label="Menüyü kapat" onClick={onClose}><X size={18}/></button>}
   <a href="/admin" className="kitchen-brand" aria-label="NaturApp">
    <img src="/icons/naturapp-leaf.svg" width={48} height={48} alt=""/>

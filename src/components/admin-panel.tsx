@@ -34,8 +34,8 @@ import { api } from '@/lib/client';
 import { thumbnail,type Category,type Item,type Settings,type WaiterCall } from '@/lib/types';
 
 type State={categories:Category[];settings:Settings;calls:WaiterCall[]};
-type Page='onlineOrders'|'onlineReviews'|'accounts'|'history'|'summary'|'pos'|'quick'|'menu'|'settings';
-const links=[{id:'onlineOrders',label:'Siparişler',icon:Truck},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'history',label:'Kapanan adisyonlar',icon:History},{id:'summary',label:'Günlük kasa',icon:Banknote},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
+type Page='onlineOrders'|'onlineReviews'|'accounts'|'summary'|'pos'|'quick'|'menu'|'settings';
+const links=[{id:'onlineOrders',label:'Siparişler',icon:Truck},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'summary',label:'Günlük kasa',icon:Banknote},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
 const cents=(value:string)=>Math.round(Number(value.replace(',','.'))*100);
 const tryAmount=(value:number)=>(value/100).toString();
 function blankItem(category_id:string,position:number):Item{return {id:'',category_id,name:'',description:'',price:0,image_url:'',image_generated:false,display_order:position,is_active:true,sold_out:false,featured:false,allergens:[],allergens_verified:false,tags:[],variants:[],original_price:null};}
@@ -54,7 +54,7 @@ export default function AdminPanel({initial,operator}:{initial:State;operator:Op
  useEffect(()=>{const update=(event:Event)=>setPrintAvailable(!!(event as CustomEvent).detail);window.addEventListener('natura:print-available',update);return()=>window.removeEventListener('natura:print-available',update);},[]);
  function onlineCommand(action:string){window.dispatchEvent(new CustomEvent('natura:online-command',{detail:action}));}
  const [onlineStatus,setOnlineStatus]=useState<OnlineStatus>({printing:'Kapalı',accounts:'0/0',branches:[]});
- useEffect(()=>{const section=new URLSearchParams(location.search).get('section');if(allowedLinks.some(link=>link.id===section))setPage(section as Page);},[]);
+ useEffect(()=>{const requested=new URLSearchParams(location.search).get('section'),section=requested==='history'?'summary':requested;if(allowedLinks.some(link=>link.id===section))setPage(section as Page);},[]);
  const [state,setState]=useState(initial),[page,setPage]=useState<Page>(onlineOnly?'onlineOrders':'pos'),[categoryFilter,setCategoryFilter]=useState('');
  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});const frame=requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}));return()=>cancelAnimationFrame(frame);},[page]);
  const [editingItem,setEditingItem]=useState<Item|null>(null),[editingCategory,setEditingCategory]=useState<Category|null>(null),[confirm,setConfirm]=useState<{message:string;action:()=>Promise<void>}|null>(null);
@@ -94,7 +94,7 @@ export default function AdminPanel({initial,operator}:{initial:State;operator:Op
    {error&&<div role="alert" className="mb-5 flex items-center gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button aria-label="Hatayı kapat" className="ml-auto h-8 w-8" onClick={()=>setError('')}><X size={16}/></button></div>}
    {page==='menu'&&<AdminMenuManager categories={state.categories} busy={busy} onEditCategory={setEditingCategory} onDeleteCategory={c=>requestDelete('categories',c.id,c.name)} onAddItem={c=>setEditingItem(blankItem(c.id,Math.max(-1,...c.items.map(i=>i.display_order))+1))} onEditItem={setEditingItem} onDeleteItem={i=>requestDelete('items',i.id,i.name)} onToggleCategory={c=>run(async()=>{await api('/api/admin/categories',{...c,qr_visible:c.qr_visible===false});await reload();})} onToggleItem={i=>run(async()=>{await api('/api/admin/items',{...i,qr_visible:i.qr_visible===false});await reload();})} onMoveCategory={(id,direction)=>reorder('categories',id,direction)} onMoveItem={(i,direction)=>reorder('items',i.id,direction,i.category_id)} onBulkPrices={id=>{setCategoryFilter(id);setBulkOpen(true);}}/>}
 
-   {(operator.role==='admin'||operator.role==='cashier'||operator.role==='waiter')&&(page==='pos'||page==='quick'||page==='accounts'||page==='history'||page==='summary')&&<PosPanel key={page} role={operator.role} view={page} categories={state.categories} tableCount={state.settings.table_count} calls={state.calls} refreshToken={refreshToken} onResolveCall={async id=>{await api('/api/admin/calls',{id});await reload();}}/>}
+   {(operator.role==='admin'||operator.role==='cashier'||operator.role==='waiter')&&(page==='pos'||page==='quick'||page==='accounts'||page==='summary')&&<PosPanel key={page} role={operator.role} view={page} categories={state.categories} tableCount={state.settings.table_count} calls={state.calls} refreshToken={refreshToken} onResolveCall={async id=>{await api('/api/admin/calls',{id});await reload();}}/>}
 
   </main>
   {operator.role!=='kitchen'&&<ConnectionDock status={onlineStatus} canEditHours={operator.role==='admin'}/>}

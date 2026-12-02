@@ -18,11 +18,11 @@ import {saveDraft,clearDraft,type OrderDraft} from '@/lib/order-draft';
 import { groupLines,lineKey,type GroupedLine } from '@/lib/pos-lines';
 import {api} from '@/lib/client';
 
-type Props={onAccountsChange:()=>Promise<void>;ticket:Ticket;categories:Category[];accounts:PosSummary['accounts'];tableCount:number;openTickets:Ticket[];calls:WaiterCall[];onResolveCall:(id:string)=>Promise<void>;role:'admin'|'cashier'|'waiter';busy:boolean;connected:boolean;error:string;onBack:()=>void;dayId:string;initialDraft?:OrderDraft|null;onCommand:(command:PosCommand,requestId?:string)=>Promise<Ticket>};
+type Props={backLabel?:string;onAccountsChange:()=>Promise<void>;ticket:Ticket;categories:Category[];accounts:PosSummary['accounts'];tableCount:number;openTickets:Ticket[];calls:WaiterCall[];onResolveCall:(id:string)=>Promise<void>;role:'admin'|'cashier'|'waiter';busy:boolean;connected:boolean;error:string;onBack:()=>void;dayId:string;initialDraft?:OrderDraft|null;onCommand:(command:PosCommand,requestId?:string)=>Promise<Ticket>};
 type Tool='reopen'|'history'|'move'|'payment'|'items'|'account'|'payments'|null;
 const date=(value:string)=>new Date(value).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 
-export function PosTicketWorkspace({ticket:t,categories,accounts,tableCount,openTickets,calls,onResolveCall,role,busy,connected,error,onBack,onCommand,dayId,initialDraft,onAccountsChange}:Props){
+export function PosTicketWorkspace({ticket:t,categories,accounts,tableCount,openTickets,calls,onResolveCall,role,busy,connected,error,onBack,onCommand,dayId,initialDraft,onAccountsChange,backLabel}:Props){
  const isAccount=!!t.linked_account_id,isQuick=!isAccount&&t.service_type!=='table',draft=t.number===0;
  const linkedAccount=accounts.find(a=>a.id===t.linked_account_id);
  const [oldReceipts,setOldReceipts]=useState<{ticket:Ticket;remaining:number}[]>([]),[receiptError,setReceiptError]=useState('');
@@ -79,7 +79,7 @@ export function PosTicketWorkspace({ticket:t,categories,accounts,tableCount,open
  return <Dialog open modal={false} onOpenChange={next=>{if(!next&&!busy)void leave();}}><DialogContent showCloseButton={false} showOverlay={false} onInteractOutside={event=>event.preventDefault()} className="pos-ticket-workspace inset-0 left-0 top-0 flex translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none transition-none duration-0 border-0 bg-[#f5f7f2] p-0 sm:rounded-none" style={{width:'auto',maxWidth:'none',height:'auto'}}>
   <DialogHeader className="sr-only"><DialogTitle>{isAccount?linkedAccount?.name||t.account_name:isQuick?'Hızlı sipariş':ticketLabel(t)} sipariş ekranı</DialogTitle><DialogDescription>Kategorilerden ürün seçin, sipariş ve ödemeleri aynı ekranda yönetin.</DialogDescription></DialogHeader>
   <header className="flex shrink-0 items-center gap-2 border-b bg-white p-2 lg:gap-5 lg:px-5 lg:py-3">
-   <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" disabled={busy} aria-label={isQuick?'Hızlı siparişe dön':'Masalara dön'} onClick={()=>leave()}><ArrowLeft size={18}/></Button>
+   <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" disabled={busy} aria-label={backLabel||(isQuick?'Hızlı siparişe dön':'Masalara dön')} onClick={()=>leave()}><ArrowLeft size={18}/></Button>
    <div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-3 top-3 text-[#91a186]"/><Input aria-label="Sipariş için ürün ara" placeholder="Ürün ara…" disabled={!open} value={search} onChange={e=>setSearch(e.target.value)} className="h-10 rounded-xl border-[#e5e9de] bg-[#f5f7f1] pl-9 pr-9 text-sm shadow-none"/>{search&&<button aria-label="Ürün aramasını temizle" className="absolute right-1 top-0.5 flex h-9 w-8 items-center justify-center" onClick={()=>setSearch('')}><X size={16}/></button>}</div>
    <div className="max-w-20 shrink-0 text-right lg:max-w-none"><h1 title={isAccount?linkedAccount?.name||t.account_name:isQuick?'Hızlı sipariş':ticketLabel(t)} className="truncate text-xs font-bold lg:text-lg">{isAccount?linkedAccount?.name||t.account_name:isQuick?'Hızlı sipariş':ticketLabel(t)}</h1><p className="hidden text-[10px] text-muted-foreground lg:block">{draft?'Yeni hesap':`#${t.number}`} · {date(t.opened_at)}</p></div>
    <span className={`hidden rounded-full px-3 py-2 text-[11px] font-semibold xl:inline-flex ${connected?'bg-[#edf5e7] text-[#527447]':'bg-amber-50 text-amber-800'}`}>{connected?'Bağlı':'Bağlantı kesildi'}</span>

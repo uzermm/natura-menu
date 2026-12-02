@@ -15,12 +15,11 @@ const base={request_id:z.string().uuid(),day_id:z.string().uuid()},amount=z.numb
 const cashAction=z.discriminatedUnion('action',[
  z.object({action:z.literal('opening'),...base,amount,note,breakdown:cashBreakdownSchema.optional(),opening_version:z.number().int().min(0).optional(),save_preset:z.boolean().optional(),preset_version:z.number().int().positive().optional()}),
  z.object({action:z.literal('opening_preset'),...base,breakdown:cashBreakdownSchema,preset_version:z.number().int().positive()}),
- z.object({action:z.enum(['in','out']),...base,amount:amount.min(1),note:note.min(1)}),
 ]);
 let exporting=false;
 export async function GET(req:Request){try{await requireAdmin();if(new URL(req.url).searchParams.get('export')==='cari'){if(exporting)throw new HttpError(409,'Cari Excel hazırlanıyor. Mevcut indirmeyi tamamlayın.');businessDay(db());const {cariExcelStream}=await import('@/lib/cari-excel');const reader=new DatabaseSync(path.join(dataDir,'natura.sqlite'),{readOnly:true});reader.exec('PRAGMA busy_timeout=5000');exporting=true;const stream=cariExcelStream(reader,true);stream.once('close',()=>{exporting=false;});req.signal.addEventListener('abort',()=>stream.destroy(),{once:true});return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>,{headers:{...noStore,'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="natura-cari.xlsx"'}});}return Response.json({...closePreview(db()),opening_preset:openingPreset(db())},{headers:noStore});}catch(error){return posErrorResponse(error);}}
 export async function POST(req:Request){try{
- const operator=await requireAdmin(req);const raw=await jsonBody(req);if(raw.action==='opening'||raw.action==='opening_preset')await requireAdmin(req);
+ const operator=await requireAdmin(req);const raw=await jsonBody(req);if(raw.action==='in'||raw.action==='out')throw new HttpError(410,'Kasa giriş/çıkış özelliği kaldırıldı.');if(raw.action==='opening'||raw.action==='opening_preset')await requireAdmin(req);
  if(raw.action==='close'){
   await requireAdmin(req);
   const v=z.object({action:z.literal('close'),request_id:z.string().uuid(),day_id:z.string().uuid(),revision:z.string(),counted_cash:z.number().int().min(0).max(1000000000),note:z.string().trim().max(500),confirm:z.literal('GÜNÜ KAPAT')}).parse(raw);
@@ -32,7 +31,7 @@ export async function POST(req:Request){try{
   else if(v.action==='opening'){
    recordOpeningCash(d,v.amount,v.breakdown,v.opening_version,v.note);
    if(v.save_preset){if(!v.breakdown||v.preset_version===undefined)throw new HttpError(400,'Açılış şablonunu yenileyin.');saveOpeningPreset(d,v.breakdown,v.preset_version);}
-  }else d.prepare('INSERT INTO pos_cash_moves VALUES(?,?,?,?,?,?,?)').run(randomUUID(),day.day_id,v.action,v.amount,v.note,operator.actor,new Date().toISOString());
+  }
   recordPosEvent(d,'cash_'+v.action,operator.actor,v);d.prepare('INSERT INTO pos_requests VALUES(?,?,?,?)').run(v.request_id,payload,'cash',new Date().toISOString());d.exec('COMMIT');return Response.json(dayTotals(d));
  }catch(error){d.exec('ROLLBACK');throw error;}
 }catch(error){return posErrorResponse(error);}}

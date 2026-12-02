@@ -13,7 +13,7 @@ export async function GET(req:Request){try{
  if(request){const saved=d.prepare('SELECT result FROM pos_requests WHERE id=?').get(request),exists=saved&&d.prepare('SELECT 1 FROM pos_tickets WHERE id=?').get(saved.result);const found=exists?ticket(d,String(saved!.result)):null;if(found&&operator.role==='waiter')assertWaiterTicket(found);return Response.json(found?{found:true,ticket:found}:{found:false,expired:!!d.prepare('SELECT 1 FROM pos_request_tombstones WHERE id=?').get(request)},{headers:noStore});}
  if(id){const t=ticket(d,id);if(operator.role==='waiter')assertWaiterTicket(t);return Response.json(t,{headers:noStore});}
  const requested=query.get('view')||'full',view=requested==='history'?'summary':['full','pos','quick','accounts','summary'].includes(requested)?requested:'pos';
- if(view==='summary'&&operator.role!=='admin')throw new HttpError(403,'Günlük kasayı yalnız yönetici görebilir.');
+ if(view==='summary'&&!['admin','cashier'].includes(operator.role))throw new HttpError(403,'Adisyonları görüntüleme yetkiniz yok.');
  if(operator.role==='waiter'&&!['pos','full'].includes(view))throw new HttpError(403,'Garson yalnız masa siparişlerini yönetebilir.');
  const etag=`"pos-${view}-${operator.role}-${posRevision(d)}-${new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul'}).format(new Date())}"`;
  if(req.headers.get('if-none-match')===etag)return new Response(null,{status:304,headers:{...noStore,ETag:etag}});

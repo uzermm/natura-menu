@@ -35,7 +35,7 @@ import { thumbnail,type Category,type Item,type Settings,type WaiterCall } from 
 
 type State={categories:Category[];settings:Settings;calls:WaiterCall[]};
 type Page='onlineOrders'|'onlineReviews'|'accounts'|'summary'|'pos'|'quick'|'menu'|'settings';
-const links=[{id:'onlineOrders',label:'Siparişler',icon:Truck},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'summary',label:'Günlük kasa',icon:Banknote},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
+const links=[{id:'onlineOrders',label:'Siparişler',icon:Truck},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'summary',label:'Adisyonlar',icon:Banknote},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
 const cents=(value:string)=>Math.round(Number(value.replace(',','.'))*100);
 const tryAmount=(value:number)=>(value/100).toString();
 function blankItem(category_id:string,position:number):Item{return {id:'',category_id,name:'',description:'',price:0,image_url:'',image_generated:false,display_order:position,is_active:true,sold_out:false,featured:false,allergens:[],allergens_verified:false,tags:[],variants:[],original_price:null};}

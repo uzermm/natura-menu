@@ -62,8 +62,13 @@ export function dayTotals(d:DatabaseSync){
  for(const r of [...payments,...collections,...reversals,...collectionReversals])totals[r.method as PaymentMethod]+=Number(r.value);
  const closed=d.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(discount),0) AS discount FROM pos_tickets WHERE status='closed' AND merged_into IS NULL AND closed_day_id=?").get(day.day_id)!;
  const moves=d.prepare("SELECT COALESCE(SUM(CASE WHEN kind='in' THEN amount ELSE 0 END),0) AS cash_in,COALESCE(SUM(CASE WHEN kind='out' THEN amount ELSE 0 END),0) AS cash_out FROM pos_cash_moves WHERE day_id=?").get(day.day_id)!;
+ const openTables=d.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(MAX(0,
+  COALESCE((SELECT SUM(l.unit_price*l.quantity) FROM pos_lines l WHERE l.ticket_id=t.id AND l.voided_at IS NULL),0)-t.discount
+  -COALESCE((SELECT SUM(a.amount) FROM pos_payment_adjustments a JOIN pos_payments p ON p.id=a.payment_id WHERE p.ticket_id=t.id AND a.kind='refund'),0)
+  -COALESCE((SELECT SUM(p.amount-COALESCE((SELECT SUM(a.amount) FROM pos_payment_adjustments a WHERE a.payment_id=p.id),0)) FROM pos_payments p WHERE p.ticket_id=t.id),0)
+ )),0) AS remaining FROM pos_tickets t WHERE t.status='open' AND t.service_type='table' AND t.linked_account_id IS NULL AND t.merged_into IS NULL`).get()!;
  const refunds=Number(d.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM pos_payment_adjustments WHERE kind='refund' AND day_id=?").get(day.day_id)!.n)+Number(d.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM pos_collection_adjustments WHERE kind='refund' AND day_id=?").get(day.day_id)!.n);
- return {...day,opening_cash:openingCash,opening_breakdown:openingRows,date:date(new Date(day.opened_at)),...totals,closed_count:Number(closed.count),discount:Number(closed.discount),refunds,cash_in:Number(moves.cash_in),cash_out:Number(moves.cash_out),expected_cash:openingCash+totals.cash+Number(moves.cash_in)-Number(moves.cash_out)};
+ return {...day,open_tables_total:Number(openTables.remaining),open_tables_count:Number(openTables.count),opening_cash:openingCash,opening_breakdown:openingRows,date:date(new Date(day.opened_at)),...totals,closed_count:Number(closed.count),discount:Number(closed.discount),refunds,cash_in:Number(moves.cash_in),cash_out:Number(moves.cash_out),expected_cash:openingCash+totals.cash+Number(moves.cash_in)-Number(moves.cash_out)};
 }
 export type PaymentChange={action:'refund';payment_id:string;amount:number;reason:string}|{action:'correct_payment';payment_id:string;method:PaymentMethod;account_id?:string;reason:string};
 export function adjustPayment(d:DatabaseSync,t:Ticket,c:PaymentChange,actor:string){

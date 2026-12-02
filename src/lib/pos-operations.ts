@@ -5,7 +5,8 @@ import {PosError} from './pos-error.ts';
 import {DEFAULT_OPENING_BREAKDOWN,cashBreakdownSchema,cashTotal} from './cash-breakdown.ts';
 import {openingPreset} from './cash-opening.ts';
 import type {PaymentMethod,Ticket} from './pos-types.ts';
-const date=(v=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(v);
+const dayFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'});
+const date=(v=new Date())=>dayFormatter.format(v);
 function addColumn(d:DatabaseSync,table:string,name:string,definition:string){if(!d.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name===name))d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);}
 export function initOperations(d:DatabaseSync){
  d.exec(`CREATE TABLE IF NOT EXISTS pos_day(id INTEGER PRIMARY KEY CHECK(id=1),day_id TEXT NOT NULL,opened_at TEXT NOT NULL,opening_cash INTEGER,last_close_id TEXT,last_closed_at TEXT);
@@ -31,7 +32,24 @@ export function initOperations(d:DatabaseSync){
   for(const [table,column] of [['pos_payments','created_at'],['pos_ledger','created_at'],['pos_tickets','closed_at']])d.prepare(`UPDATE ${table} SET ${table==='pos_tickets'?'closed_day_id':'day_id'}=? WHERE substr(datetime(${column},'+3 hours'),1,10)=?`).run(id,today);
  }
 }
-export function businessDay(d:DatabaseSync){return d.prepare('SELECT day_id,opened_at,opening_cash,opening_breakdown,opening_version,last_closed_at FROM pos_day WHERE id=1').get() as unknown as {day_id:string;opened_at:string;opening_cash:number|null;opening_breakdown:string|null;opening_version:number;last_closed_at:string|null};}
+type BusinessDay={day_id:string;opened_at:string;opening_cash:number|null;opening_breakdown:string|null;opening_version:number;last_closed_at:string|null};
+const readDay=(d:DatabaseSync)=>d.prepare('SELECT day_id,opened_at,opening_cash,opening_breakdown,opening_version,last_closed_at FROM pos_day WHERE id=1').get() as unknown as BusinessDay;
+export function businessDay(d:DatabaseSync,advance=true){
+ let day=readDay(d);if(!advance)return day;const today=date();if(date(new Date(day.opened_at))>=today)return day;
+ // Lazy rollover: no timer or report generation. A savepoint also works inside a payment transaction.
+ d.exec('SAVEPOINT pos_calendar_rollover');
+ try{
+  day=readDay(d);if(date(new Date(day.opened_at))<today){
+   const next=randomUUID(),start=new Date(today+'T00:00:00+03:00').toISOString(),end=new Date(Date.parse(start)+86400000).toISOString();
+   // Repair today's entries already mixed into an unclosed legacy day. Historical entries stay intact.
+   for(const table of ['pos_payments','pos_ledger','pos_payment_adjustments','pos_collection_adjustments','pos_cash_moves'])d.prepare('UPDATE '+table+' SET day_id=? WHERE day_id=? AND created_at>=? AND created_at<?').run(next,day.day_id,start,end);
+   d.prepare('UPDATE pos_tickets SET closed_day_id=? WHERE closed_day_id=? AND closed_at>=? AND closed_at<?').run(next,day.day_id,start,end);
+   d.prepare('UPDATE pos_day SET day_id=?,opened_at=?,opening_cash=NULL,opening_breakdown=NULL,opening_version=0 WHERE id=1').run(next,start);
+   day=readDay(d);
+  }
+  d.exec('RELEASE pos_calendar_rollover');return day;
+ }catch(error){d.exec('ROLLBACK TO pos_calendar_rollover;RELEASE pos_calendar_rollover');throw error;}
+}
 export function rejectExpiredRequest(d:DatabaseSync,id:string){if(d.prepare('SELECT 1 FROM pos_request_tombstones WHERE id=?').get(id))throw new PosError('Bu işlem kapanmış güne ait. Ekranı yenileyin.',409);}
 export function dayTotals(d:DatabaseSync){
  const day=businessDay(d),totals={cash:0,card:0,meal_card:0,account:0};

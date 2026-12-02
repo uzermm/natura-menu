@@ -58,10 +58,10 @@ export function ticket(d:DatabaseSync,id:string):Ticket{
  const adjustments=d.prepare('SELECT a.* FROM pos_payment_adjustments a JOIN pos_payments p ON p.id=a.payment_id WHERE p.ticket_id=? ORDER BY a.created_at,a.rowid').all(id) as unknown as PaymentAdjustment[];const refunded=adjustments.filter(a=>a.kind==='refund').reduce((sum,a)=>sum+Number(a.amount),0);
  const subtotal=lines.filter(l=>!l.voided_at).reduce((sum,l)=>sum+l.unit_price*l.quantity,0),gross_total=subtotal-Number(row.discount),total=gross_total-refunded,paid=payments.reduce((sum,p)=>sum+(p.net_amount??p.amount),0);
  const {merge_snapshot,...publicRow}=row;void merge_snapshot;
- return {...publicRow,table_number:row.service_type==='table'?Number(row.table_number):null,lines,payments,adjustments,refunded,gross_total,business_day_id:businessDay(d).day_id,subtotal,total,paid,remaining:total-paid} as Ticket;
+ return {...publicRow,table_number:row.service_type==='table'?Number(row.table_number):null,lines,payments,adjustments,refunded,gross_total,business_day_id:businessDay(d,false).day_id,subtotal,total,paid,remaining:total-paid} as Ticket;
 }
 export function ticketsBatch(d:DatabaseSync,ids:string[]):Ticket[]{
- if(!ids.length)return [];const placeholders=ids.map(()=>'?').join(','),rows=d.prepare(`SELECT * FROM pos_tickets WHERE id IN (${placeholders})`).all(...ids),day=businessDay(d).day_id;
+ if(!ids.length)return [];const placeholders=ids.map(()=>'?').join(','),rows=d.prepare(`SELECT * FROM pos_tickets WHERE id IN (${placeholders})`).all(...ids),day=businessDay(d,false).day_id;
  const allLines=d.prepare(`SELECT l.*,(SELECT COALESCE(SUM(p.quantity),0) FROM pos_payment_items p WHERE p.line_id=l.id) AS paid_quantity,(SELECT COALESCE(SUM(p.amount-COALESCE((SELECT SUM(r.amount) FROM pos_refund_items r WHERE r.allocation_id=p.id),0)),0) FROM pos_payment_items p WHERE p.line_id=l.id) AS paid_amount FROM pos_lines l WHERE l.ticket_id IN (${placeholders}) ORDER BY l.created_at,l.rowid`).all(...ids) as unknown as TicketLine[];
  const allPayments=d.prepare(`SELECT p.*,COALESCE(a.name,'') AS account_name,p.amount-COALESCE((SELECT SUM(r.amount) FROM pos_payment_adjustments r WHERE r.payment_id=p.id),0) AS net_amount FROM pos_payments p LEFT JOIN pos_accounts a ON a.id=p.account_id WHERE ticket_id IN (${placeholders}) ORDER BY p.created_at,p.rowid`).all(...ids) as unknown as TicketPayment[];
  const allAdjustments=d.prepare(`SELECT a.* FROM pos_payment_adjustments a JOIN pos_payments p ON p.id=a.payment_id WHERE p.ticket_id IN (${placeholders}) ORDER BY a.created_at,a.rowid`).all(...ids) as unknown as (PaymentAdjustment&{ticket_id?:string})[];
@@ -252,8 +252,8 @@ export function collectAccount(d:DatabaseSync,id:string,value:number,method:Excl
  event(d,null,'account_collect',actor,{id,value,method,note});
  d.prepare('INSERT INTO pos_requests VALUES(?,?,?,?)').run(requestId,payload,id,new Date().toISOString());return accounts(d).find(a=>a.id===id)!;
 });}
-export function posSummary(d:DatabaseSync,includeFinance=true,view='full'):PosSummary{
- const day=businessDay(d),today=includeFinance&&['full','summary'].includes(view)?dayTotals(d):{...day,opening_cash:0,opening_breakdown:null,expected_cash:0,cash_in:0,cash_out:0,refunds:0,date:day.opened_at.slice(0,10),closed_count:0,cash:0,card:0,meal_card:0,account:0,discount:0};
+export function posSummary(d:DatabaseSync,includeFinance=true,view='full',includeDayTotals=includeFinance):PosSummary{
+ const day=businessDay(d),today=includeDayTotals&&['full','summary'].includes(view)?dayTotals(d):{...day,opening_cash:0,opening_breakdown:null,expected_cash:0,cash_in:0,cash_out:0,refunds:0,date:day.opened_at.slice(0,10),closed_count:0,cash:0,card:0,meal_card:0,account:0,discount:0};
  return {open:['full','pos','quick'].includes(view)?ticketsBatch(d,d.prepare("SELECT id FROM pos_tickets WHERE status='open'"+(includeFinance?'':" AND service_type='table' AND linked_account_id IS NULL")+' ORDER BY table_number').all().map(r=>String(r.id))):[],recent:includeFinance&&['full','history'].includes(view)?ticketsBatch(d,d.prepare("SELECT id FROM pos_tickets WHERE status='closed' AND merged_into IS NULL AND closed_day_id=? ORDER BY closed_at DESC LIMIT 40").all(day.day_id).map(r=>String(r.id))):[],accounts:includeFinance&&['full','pos','quick','accounts','history'].includes(view)?accounts(d):[],pending:[],today};
 }
 export function pendingOrders(d:DatabaseSync):PendingOrder[]{return d.prepare("SELECT * FROM pos_orders WHERE status='pending' ORDER BY created_at").all().map(row=>({...row,lines:JSON.parse(String(row.lines))})) as PendingOrder[];}

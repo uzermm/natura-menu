@@ -9,6 +9,14 @@ async function side(page:Page,name:string){if(await page.getByRole('button',{nam
 test.beforeEach(async({page})=>{await login(page.request);});
 // Finish intercepted background reads before Playwright tears down their page.
 test.afterEach(async({page})=>{await page.unrouteAll({behavior:'wait'});});
+
+test('AI Bridge stays opt-in, fits settings and blocks non-admin and cross-origin sync',async({page,browser})=>{
+ const state=await page.request.get('/api/admin/ai-bridge');expect(state.ok()).toBeTruthy();expect((await state.json()).commands_enabled).toBe(false);
+ const rejected=await page.request.post('/api/admin/ai-bridge',{headers:{Origin:'https://untrusted.example'},data:{action:'sync'}});expect(rejected.status()).toBe(403);
+ const username='bridge.cashier.'+Date.now();await post(page.request,'/api/admin/users',{name:'Bridge Test',username,password:'1234',role:'cashier',is_active:true});
+ const context=await browser.newContext({baseURL:origin});try{expect((await context.request.get('/api/admin/ai-bridge')).status()).toBe(401);await login(context.request,username,'1234');expect((await context.request.get('/api/admin/ai-bridge')).status()).toBe(403);expect((await context.request.post('/api/admin/ai-bridge',{headers:{Origin:origin},data:{action:'sync'}})).status()).toBe(403);}finally{await context.close();}
+ for(const width of [1440,390]){await page.setViewportSize({width,height:900});await page.goto('/admin?section=settings');if(width<701)await page.getByRole('navigation',{name:'Ayar bölümleri'}).getByRole('button',{name:'Sistem',exact:true}).click();await expect(page.getByRole('heading',{name:'NaturApp AI Bridge',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Şimdi senkronize et',exact:true})).toBeDisabled();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.screenshot({path:'test-results/ai-bridge-'+width+'.png',animations:'disabled'});}
+});
 test('payment conflict unlocks controls and a fresh attempt pays only selected quantities',async({page})=>{
  const {ticket,product}=await open(page.request,1);await page.goto('/admin');await page.locator('[data-table-number="1"]').click();await page.getByRole('button',{name:'Hesabı kapat',exact:true}).click();let once=true;
  await page.route('**/api/pos',async route=>{if(route.request().method()==='POST'&&route.request().postDataJSON().command.action==='pay_items'&&once){once=false;await post(page.request,'/api/pos',{request_id:crypto.randomUUID(),command:{action:'note',ticket_id:ticket.id,version:ticket.version,note:'Diğer cihaz'}});}await route.continue();});

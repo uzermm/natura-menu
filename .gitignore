@@ -12,3 +12,5 @@ test-results/
 next-env.d.ts
 
 online/portal/assets.generated.mjs
+.secrets/
+*service-account*.json

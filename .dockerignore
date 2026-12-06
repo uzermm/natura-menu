@@ -11,3 +11,5 @@ tests
 *.tsbuildinfo
 scripts/*.local.json
 docs/screenshots
+.secrets
+**/*service-account*.json

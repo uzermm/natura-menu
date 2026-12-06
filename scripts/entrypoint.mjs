@@ -11,4 +11,6 @@ if(secret.length<32||secret.startsWith('REPLACE_'))throw new Error('Set SESSION_
 if(!process.env.APP_URL?.startsWith('https://'))throw new Error('Set APP_URL to your public HTTPS domain.');
 mkdirSync(`${process.env.DATA_DIR||'/app/data'}/uploads`,{recursive:true});
 await import('../online/runtime.mjs');
+// Bridge is opt-in and cannot prevent POS startup.
+if(process.env.AI_BRIDGE_ENABLED==='1')try{const {startBridge}=await import('../online/ai-bridge/runtime.mjs');startBridge();}catch{console.warn('AI Bridge başlatılamadı; POS çalışmaya devam ediyor.');}
 await import('../server.js');

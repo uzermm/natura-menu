@@ -1,3 +1,4 @@
+import {currentOperator} from '@/lib/operator';
 import {after} from 'next/server';
 import {queuePush} from '@/lib/push-store';
 import {flushPush} from '@/lib/push-worker';
@@ -6,7 +7,7 @@ import { db,getSettings,transaction } from '@/lib/db';
 import { waiterCallSchema } from '@/lib/validation';
 import { requireOrigin,errorResponse,jsonBody,limited,clientKey,HttpError } from '@/lib/api';
 export async function POST(req:Request){try{
- requireOrigin(req);const {table}=waiterCallSchema.parse(await jsonBody(req));
+ requireOrigin(req);if((await currentOperator())?.role==='ai_manager')throw new HttpError(403,'AI Manager yalnız rapor görüntüleyebilir.');const {table}=waiterCallSchema.parse(await jsonBody(req));
  if(table>getSettings().table_count)throw new HttpError(400,'Bu masa kullanımda değil. Lütfen güncel masa numaranızı seçin.');
  if(limited(`waiter:${clientKey(req)}`,12,5*60*1000))throw new HttpError(429,'Lütfen kısa bir süre sonra tekrar deneyin.');
  const result=transaction(()=>{

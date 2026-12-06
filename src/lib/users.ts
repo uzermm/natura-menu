@@ -10,7 +10,7 @@ export type ManagedUser={id:string;username:string;name:string;role:UserRole;is_
 const fold=(value:string)=>value.normalize('NFKC').trim().toLocaleLowerCase('tr');
 export async function listUsers():Promise<ManagedUser[]>{
  const d=db(),runtime=await onlineRuntime();
- const employees=d.prepare('SELECT id,username,name,role,is_active FROM employees ORDER BY name').all().map(row=>({id:String(row.id),username:String(row.username),name:String(row.name),role:userAccess(d,'employee:'+row.id,row.role as UserRole).role,is_active:!!row.is_active,protected:false}));
+ const employees=d.prepare('SELECT id,username,name,role,is_active FROM employees ORDER BY name').all().map(row=>({id:String(row.id),username:String(row.username),name:String(row.name),role:row.role==='ai_manager'?'ai_manager' as const:userAccess(d,'employee:'+row.id,row.role as UserRole).role,is_active:!!row.is_active,protected:false}));
  const legacy=runtime.listLegacyUsers().map(row=>{const access=userAccess(d,'portal:'+row.id,row.role==='admin'?'admin':'kitchen');return {id:'portal:'+row.id,username:row.username,name:access.name||row.username,role:access.role,is_active:row.enabled,protected:false};});
  return [{id:'admin',username:adminUsername(d),name:'Yönetici',role:'admin',is_active:true,protected:true},...employees,...legacy];
 }
@@ -19,11 +19,14 @@ export async function saveUser(input:{id?:string;username:string;name:string;rol
  const users=await listUsers(),old=input.id?users.find(user=>user.id===input.id):undefined;
  if(input.id&&!old)throw new HttpError(404,'Kullanıcı bulunamadı.');
  if(old?.protected)throw new HttpError(400,'Ana yönetici hesabını kendi kullanıcı adı ve şifre alanından düzenleyin.');
+ if(old?.id.startsWith('portal:')&&input.role==='ai_manager')throw new HttpError(400,'AI Manager için ayrı yeni bir kullanıcı oluşturun. Eski online hesabı bu role dönüştürmeyin.');
  if(old?.id===actor&&(input.role!=='admin'||!input.is_active))throw new HttpError(400,'Kendi yönetici yetkinizi kapatamazsınız.');
  if((!old||fold(old.username)!==fold(input.username))&&users.some(user=>user.id!==input.id&&fold(user.username)===fold(input.username)))throw new HttpError(400,'Bu kullanıcı adı kullanılıyor.');
  if(!old&&!input.password)throw new HttpError(400,'Yeni kullanıcı için şifre girin.');
- if(input.password&&(input.password.length<(input.role==='admin'?8:4)||input.password.length>128))throw new HttpError(400,input.role==='admin'?'Yönetici şifresi en az 8 karakter olmalı.':'Şifre en az 4 karakter olmalı.');
+ if(old&&old.role!=='ai_manager'&&input.role==='ai_manager'&&!input.password)throw new HttpError(400,'AI Manager rolüne geçerken en az 8 karakterli yeni bir şifre belirleyin.');
+ if(input.password&&(input.password.length<(['admin','ai_manager'].includes(input.role)?8:4)||input.password.length>128))throw new HttpError(400,['admin','ai_manager'].includes(input.role)?'Bu rolün şifresi en az 8 karakter olmalı.':'Şifre en az 4 karakter olmalı.');
  const runtime=await onlineRuntime(),d=db();
+ if(input.role==='ai_manager'&&(process.env.AI_MANAGER_ROLE_MIGRATION==='0'||!String(d.prepare("SELECT sql FROM sqlite_master WHERE name='user_access'").get()?.sql).includes("'ai_manager'")))throw new HttpError(503,'AI Manager rolü için geçiş yedeği tamamlanmalı. Sistem yedeğini kontrol edin.');
  if(old?.id.startsWith('portal:')){
   await runtime.saveLegacyUser({id:old.id.slice(7),username:input.username,role:input.role,enabled:input.is_active,password:input.password});
   setUserAccess(d,old.id,input.role,input.name);

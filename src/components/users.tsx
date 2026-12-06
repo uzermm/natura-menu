@@ -8,8 +8,8 @@ import {Input} from './ui/input';
 import {Label} from './ui/label';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from './ui/dialog';
 import type {ManagedUser} from '@/lib/users';
-const roles={admin:'Admin',cashier:'Kasiyer',waiter:'Garson',kitchen:'Mutfak'};
-const permissions={admin:'Tüm ekranlar ve kullanıcı yönetimi.',cashier:'Ayarlar ve Menü Yönetimi dışındaki operasyon ekranları.',waiter:'Yalnız Masalar; sipariş alma ve adet artırma/azaltma.',kitchen:'Yalnız online Siparişler; Kabul Et ve Hazırlandı.'};
+const roles={admin:'Admin',cashier:'Kasiyer',waiter:'Garson',kitchen:'Mutfak',ai_manager:'AI Manager'};
+const permissions={admin:'Tüm ekranlar ve kullanıcı yönetimi.',cashier:'Ayarlar ve Menü Yönetimi dışındaki operasyon ekranları.',waiter:'Yalnız Masalar; sipariş alma ve adet artırma/azaltma.',kitchen:'Yalnız online Siparişler; Kabul Et ve Hazırlandı.',ai_manager:'Yalnız anonim menü ve satış raporları. Veri değiştiremez; müşteri bilgilerini ve bağlantı ayarlarını göremez.'};
 export function Users(){
  const [rows,setRows]=useState<ManagedUser[]>([]),[editing,setEditing]=useState<Partial<ManagedUser>|null>(null),[role,setRole]=useState<ManagedUser['role']>('waiter'),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function load(){setRows(await api<ManagedUser[]>('/api/admin/users',undefined,'GET'));}
@@ -23,7 +23,7 @@ export function Users(){
    <Label htmlFor="user-name">Ad soyad</Label><Input id="user-name" name="name" defaultValue={editing.name} required maxLength={80}/>
    <Label htmlFor="user-username">Kullanıcı adı</Label><Input id="user-username" name="username" defaultValue={editing.username} required maxLength={254} autoCapitalize="none" spellCheck={false}/>
    <Label htmlFor="user-role">Rol</Label><select id="user-role" value={role} onChange={event=>setRole(event.target.value as ManagedUser['role'])} className="h-11 w-full rounded-xl border bg-white px-3">{Object.entries(roles).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
-   <Label htmlFor="user-password">{editing.id?'Yeni şifre (isteğe bağlı)':'Şifre'}</Label><Input id="user-password" name="password" type="password" autoComplete="new-password" required={!editing.id} minLength={role==='admin'?8:4} maxLength={128}/>
+   <Label htmlFor="user-password">{editing.id?'Yeni şifre (isteğe bağlı)':'Şifre'}</Label><Input id="user-password" name="password" type="password" autoComplete="new-password" required={!editing.id} minLength={['admin','ai_manager'].includes(role)?8:4} maxLength={128}/>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={editing.is_active}/>Aktif</label>
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}<Button disabled={busy} className="w-full">Kaydet</Button>
   </form>}</DialogContent></Dialog>

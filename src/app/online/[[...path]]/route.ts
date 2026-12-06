@@ -9,6 +9,7 @@ async function dispatch(request:Request){
  try{
  if(!['GET','HEAD'].includes(request.method))requireOrigin(request);
  const operator=await currentOperator();
+ if(operator?.role==='ai_manager')return Response.json({error:'AI Manager yalnız anonim raporları görüntüleyebilir.'},{status:403});
  const app=await onlineRuntime();
  let action='';if(operator&&request.method==='POST'&&/\/orders\/[^/]+\/actions$/.test(new URL(request.url).pathname)){try{const input=await request.clone().json();if(['accept','ready','check'].includes(input.action))action=input.action;}catch{}}
  const response=await app.onlineRequest(request,operator);

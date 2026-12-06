@@ -18,7 +18,7 @@ export function initOperations(d:DatabaseSync){
  CREATE TABLE IF NOT EXISTS pos_cash_moves(id TEXT PRIMARY KEY,day_id TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('in','out')),amount INTEGER NOT NULL CHECK(amount>0),note TEXT NOT NULL,actor TEXT NOT NULL,created_at TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS pos_cash_moves_day ON pos_cash_moves(day_id);
  CREATE TABLE IF NOT EXISTS pos_request_tombstones(id TEXT PRIMARY KEY,expires_at TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS employees(id TEXT PRIMARY KEY,username TEXT NOT NULL UNIQUE,name TEXT NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('cashier','waiter','kitchen')),is_active INTEGER NOT NULL DEFAULT 1,permissions TEXT NOT NULL DEFAULT '[]' CHECK(permissions='[]'));`);
+ CREATE TABLE IF NOT EXISTS employees(id TEXT PRIMARY KEY,username TEXT NOT NULL UNIQUE,name TEXT NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('cashier','waiter','kitchen','ai_manager')),is_active INTEGER NOT NULL DEFAULT 1,permissions TEXT NOT NULL DEFAULT '[]' CHECK(permissions='[]'));`);
  d.exec('CREATE INDEX IF NOT EXISTS pos_ledger_cursor ON pos_ledger(account_id,created_at DESC,id DESC);CREATE INDEX IF NOT EXISTS pos_account_history ON pos_tickets(linked_account_id,opened_at DESC,id DESC);CREATE INDEX IF NOT EXISTS pos_payment_history ON pos_payments(ticket_id,created_at DESC,id DESC)');
  initCollections(d);
  addColumn(d,'pos_payments','day_id',"TEXT NOT NULL DEFAULT ''");addColumn(d,'pos_ledger','day_id',"TEXT NOT NULL DEFAULT ''");addColumn(d,'pos_tickets','closed_day_id',"TEXT NOT NULL DEFAULT ''");
@@ -26,7 +26,7 @@ export function initOperations(d:DatabaseSync){
  addColumn(d,'pos_day','opening_breakdown','TEXT');addColumn(d,'pos_day','opening_version','INTEGER NOT NULL DEFAULT 0');
  d.exec('CREATE TABLE IF NOT EXISTS pos_cash_settings(id INTEGER PRIMARY KEY CHECK(id=1),breakdown TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)');
  d.prepare('INSERT OR IGNORE INTO pos_cash_settings(id,breakdown) VALUES(1,?)').run(JSON.stringify(DEFAULT_OPENING_BREAKDOWN));
- d.exec('CREATE INDEX IF NOT EXISTS pos_payments_period ON pos_payments(day_id,method);CREATE INDEX IF NOT EXISTS pos_ledger_period ON pos_ledger(day_id,method);CREATE INDEX IF NOT EXISTS pos_closed_period ON pos_tickets(closed_day_id,status)');
+ d.exec('CREATE INDEX IF NOT EXISTS pos_payments_period ON pos_payments(day_id,method);CREATE INDEX IF NOT EXISTS pos_ledger_period ON pos_ledger(day_id,method);CREATE INDEX IF NOT EXISTS pos_closed_period ON pos_tickets(closed_day_id,status);CREATE INDEX IF NOT EXISTS pos_report_closed ON pos_tickets(status,merged_into,closed_at)');
  if(!d.prepare('SELECT 1 FROM pos_day WHERE id=1').get()){
   const id=randomUUID(),today=date(),now=new Date(today+'T00:00:00+03:00').toISOString();d.prepare('INSERT INTO pos_day(id,day_id,opened_at,opening_cash,last_close_id,last_closed_at) VALUES(1,?,?,NULL,NULL,NULL)').run(id,now);
   for(const [table,column] of [['pos_payments','created_at'],['pos_ledger','created_at'],['pos_tickets','closed_at']])d.prepare(`UPDATE ${table} SET ${table==='pos_tickets'?'closed_day_id':'day_id'}=? WHERE substr(datetime(${column},'+3 hours'),1,10)=?`).run(id,today);

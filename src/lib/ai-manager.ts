@@ -1,0 +1,18 @@
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {z} from 'zod';
+export type ManagerQuery={view:'menu'|'products'|'daily'|'hourly'|'status';source:'cafe'|'online'|'all';from:string;to:string;page:number;limit:number;q:string;category:string};
+export type ManagerMetric={count:number|null;quantity:number|null;gross:number|null;discount:number|null;after_discount:number|null;refund:number|null;net:number|null};
+export type ManagerRow=ManagerMetric&{date?:string;hour?:string;channel?:string;branch_name?:string;product_id?:string|null;name?:string;variant?:string;quality?:string};
+export type ManagerCategory={id:string;name:string;display_order:number;active:boolean;qr_visible:boolean};
+export type ManagerItem={id:string;category_id:string;category_name:string;name:string;description:string;menu_note:string;service_note:string;price:number;original_price:number|null;active:boolean;qr_visible:boolean;sold_out:boolean;image_url:string;variants:{name:string;price:number}[]};
+export type ManagerReport={generated_at:string;read_only:true;query:ManagerQuery;coverage:{cafe:{earliest:string|null;latest:string|null;retained_sales:number;last_activity:string|null};online:{available:boolean;earliest:string|null;latest:string|null;retained_orders:number;retained_delivered:number;last_success:string|null;failures:number}};warnings:string[];rows:ManagerItem[]|ManagerRow[];total:number;summary?:ManagerMetric|null;categories?:ManagerCategory[]};
+const validDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s=>{const d=new Date(s+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;},'Geçerli bir tarih seçin.');
+const schema=z.object({view:z.enum(['menu','products','daily','hourly','status']),source:z.enum(['cafe','online','all']),from:validDate,to:validDate,page:z.coerce.number().int().min(1).max(100000),limit:z.coerce.number().refine(n=>[25,50,100].includes(n),'Sayfa boyutu 25, 50 veya 100 olmalı.'),q:z.string().trim().max(120),category:z.string().max(80)}).refine(q=>q.from<=q.to&&Date.parse(q.to)-Date.parse(q.from)<=365*86400000,'Başlangıç ve bitiş arasında en fazla 366 gün seçin.');
+export function managerQuery(params:URLSearchParams,now=Date.now()):ManagerQuery{
+ const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}),today=fmt.format(new Date(now));
+ return schema.parse({view:params.get('view')||'menu',source:params.get('source')||'cafe',from:params.get('from')||fmt.format(new Date(Date.parse(today+'T00:00:00+03:00')-29*86400000)),to:params.get('to')||today,page:params.get('page')||'1',limit:params.get('limit')||'25',q:params.get('q')||'',category:params.get('category')||''});
+}
+let runtime:Promise<{managerReport:(q:ManagerQuery)=>Promise<ManagerReport>}>|undefined;
+export async function managerReport(q:ManagerQuery){runtime??=(new Function('url','return import(url)') as (url:string)=>Promise<{managerReport:(q:ManagerQuery)=>Promise<ManagerReport>}>)(pathToFileURL(path.join(process.cwd(),'online/ai-manager/runtime.mjs')).href);return (await runtime).managerReport(q);}
+export const managerErrors:Record<string,string>={RANGE_TOO_LARGE:'Bu tarih aralığında çok fazla kayıt var. Daha kısa bir aralık seçin.',SOURCE_MISSING:'Kafe veri kaynağına erişilemiyor.',ONLINE_MISSING:'Online veri kaynağına erişilemiyor. Bu durum sıfır satış anlamına gelmez.',SOURCE_FORMAT:'Kaynak kayıt biçimi doğrulanamadı.',SOURCE_SIZE:'Online geçmiş güvenli okuma sınırını aşıyor.',REPORT_BUSY:'Rapor hazırlanıyor; kısa süre sonra yeniden deneyin.',REPORT_TIMEOUT:'Rapor bekleme süresini aştı. Daha kısa tarih aralığı seçin.'};

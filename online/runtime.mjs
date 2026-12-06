@@ -83,6 +83,7 @@ export function syncIdentities(){
  finally{cafe?.close();}
 }
 export async function onlineRequest(request,operator){
+ if(operator?.role==='ai_manager')return Response.json({error:'AI Manager yalnız anonim raporları görüntüleyebilir.'},{status:403});
  const original=new URL(request.url),path=original.pathname.replace(/^\/online(?=\/|$)/,'')||'/';
  const host=request.headers.get('host')||original.host;
  const canonical=[process.env.PANEL_URL,process.env.APP_URL,process.env.MENU_URL].filter(Boolean).find(value=>new URL(value).host===host);

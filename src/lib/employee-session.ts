@@ -2,7 +2,7 @@ import {createHmac,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
 import {sessionSecret,safeEqual,SESSION_SECONDS} from './security.ts';
 import {userAccess,type UserRole} from './user-access.ts';
-export type OperatorRole='admin'|'cashier'|'waiter'|'online'|'online_admin'|'kitchen';
+export type OperatorRole='admin'|'cashier'|'waiter'|'online'|'online_admin'|'kitchen'|'ai_manager';
 export type Operator={id:string;username:string;role:OperatorRole;actor:string;name:string;onlineAdmin?:boolean;onlineUserId?:string};
 type Employee={id:string;username?:string;name:string;role:string;password_hash:string;is_active:number};
 const duration=SESSION_SECONDS*1000;
@@ -12,7 +12,7 @@ export function employeeSession(d:DatabaseSync,token:string|undefined,now=Date.n
  if(!token||token.length>1024)return null;
  try{const [payload,sig,...rest]=token.split('.');if(!payload||!sig||rest.length)return null;const v=JSON.parse(Buffer.from(payload,'base64url').toString());if(typeof v.id!=='string'||typeof v.exp!=='number'||v.exp<=now||v.exp>now+duration)return null;
  const e=d.prepare('SELECT id,username,name,role,password_hash,is_active FROM employees WHERE id=?').get(v.id) as Employee|undefined;
- if(!e||!e.is_active||!['cashier','waiter','kitchen'].includes(e.role)||!safeEqual(signature(payload,e),sig))return null;
- return {id:e.id,username:e.username||'',name:e.name,role:userAccess(d,'employee:'+e.id,e.role as UserRole).role,actor:e.name};
+ if(!e||!e.is_active||!['cashier','waiter','kitchen','ai_manager'].includes(e.role)||!safeEqual(signature(payload,e),sig))return null;
+ return {id:e.id,username:e.username||'',name:e.name,role:e.role==='ai_manager'?'ai_manager':userAccess(d,'employee:'+e.id,e.role as UserRole).role,actor:e.name};
  }catch{return null;}
 }

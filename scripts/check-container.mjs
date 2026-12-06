@@ -30,6 +30,13 @@ try {
  const login=await request('/api/auth/login',{username:'beyoglumutfagi@gmail.com',password});assert.equal(login.status,200);cookie=login.headers.getSetCookie().find(c=>c.startsWith('natura_session=')).split(';')[0];
  const state=(await request('/api/admin/state')).data;
  const bridge=await request('/api/admin/ai-bridge');assert.equal(bridge.status,200);assert.equal(bridge.data.enabled,false);assert.equal(bridge.data.commands_enabled,false);
+ // Exercise the native report worker from the actual standalone Docker image.
+ const ownerCookie=cookie,aiPassword=randomBytes(18).toString('base64url');
+ assert.equal((await request('/api/admin/users',{name:'AI Smoke',username:'ci.ai.manager',role:'ai_manager',is_active:true,password:aiPassword})).status,200);
+ const aiLogin=await request('/api/auth/login',{username:'ci.ai.manager',password:aiPassword});assert.equal(aiLogin.status,200);cookie=aiLogin.headers.getSetCookie().find(c=>c.startsWith('natura_staff=')).split(';')[0];
+ const report=await request('/api/ai-manager?view=menu');assert.equal(report.status,200);assert.equal(report.data.read_only,true);assert.ok(report.data.rows.length>0);
+ assert.equal((await request('/api/pos')).status,403);assert.equal((await request('/online/api/state')).status,403);assert.equal((await request('/api/admin/items',{})).status,403);
+ cookie=ownerCookie;
  assert.ok(state.categories.length>0);assert.ok(state.categories.flatMap(c=>c.items).length>0);
  const categoryButtons=[...menu.data.matchAll(/<button\b[^>]*aria-controls="category-products-[^"]+"[^>]*>/g)];
  assert.equal(categoryButtons.length,state.categories.filter(c=>c.is_active).length);

@@ -14,4 +14,4 @@ export function proxy(request:NextRequest){
  if(route?.kind==='reject')return NextResponse.json({error:'Bu adres müşteri menüsüne ayrılmıştır.'},{status:404});
  return NextResponse.next();
 }
-export const config={matcher:['/','/login','/admin/:path*','/adisyon/:path*','/garson/:path*','/online/:path*','/api/:path*']};
+export const config={matcher:['/','/login','/admin/:path*','/ai-manager/:path*','/adisyon/:path*','/garson/:path*','/online/:path*','/api/:path*']};

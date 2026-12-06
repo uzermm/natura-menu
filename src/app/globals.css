@@ -194,3 +194,11 @@ body:has(.kitchen-shell) .pos-ticket-workspace{left:88px;top:65px;bottom:calc(64
 .menu-description-toggle{margin-top:4px;color:var(--na-green);font-size:11px;font-weight:650;min-height:28px;text-decoration:underline;text-underline-offset:3px}
 .menu-product-info{display:flex;flex:1;min-width:0;flex-direction:column;padding:12px}
 .menu-product-price{margin-top:auto;padding-top:12px}
+
+/* Keep radio controls independent of the header's general button/input sizes. */
+.kitchen-header .header-radio{position:relative;display:grid;grid-template-rows:22px 16px;flex:0 0 176px;width:176px;height:48px;padding:4px 8px;box-sizing:border-box;border:1px solid #e7d9af;border-radius:10px;background:#fff9e9;color:#926b20}
+.kitchen-header .header-radio-controls{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0}
+.kitchen-header .header-radio-controls button{display:flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;min-width:24px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit}
+.kitchen-header .header-radio-controls button:hover{background:#f5e7c7}
+.kitchen-header .header-radio-controls input{display:block;flex:1 1 44px;width:44px;min-width:0;height:18px;margin:0;accent-color:#a8781b}
+.kitchen-header .header-radio-station{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:16px;min-height:0;margin:0;padding:0 14px 0 0;border:0;border-radius:0;background-color:transparent;color:#85621f;font-family:inherit;font-size:10px;font-weight:600;line-height:16px;text-align:center;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}

@@ -37,6 +37,8 @@ try {
  const report=await request('/api/ai-manager?view=menu');assert.equal(report.status,200);assert.equal(report.data.read_only,true);assert.ok(report.data.rows.length>0);
  assert.equal((await request('/api/pos')).status,403);assert.equal((await request('/online/api/state')).status,403);assert.equal((await request('/api/admin/items',{})).status,403);
  cookie=ownerCookie;
+ const aiFixture=(await request('/api/admin/users')).data.find(user=>user.username==='ci.ai.manager');
+ assert.ok(aiFixture);assert.equal((await request('/api/admin/users',{id:aiFixture.id},'DELETE')).status,200);
  assert.ok(state.categories.length>0);assert.ok(state.categories.flatMap(c=>c.items).length>0);
  const categoryButtons=[...menu.data.matchAll(/<button\b[^>]*aria-controls="category-products-[^"]+"[^>]*>/g)];
  assert.equal(categoryButtons.length,state.categories.filter(c=>c.is_active).length);

@@ -19,6 +19,7 @@ export function organizationFinanceCommand(d:DatabaseSync,input:unknown,actorId:
  try{
   const previous=d.prepare('SELECT payload FROM organization_financial_requests WHERE id=?').get(c.request_id);
   if(previous){if(previous.payload!==payload)throw new OrganizationError('İşlem anahtarı başka bir işlemde kullanılmış.',409);d.exec('COMMIT');return organizationFinance(d,c.id);}
+  if(c.action==='deposit')throw new OrganizationError('Kapora işlemi kaldırıldı. Ödemeleri adisyon ekranından yönetin.',410);
   const row=d.prepare('SELECT data FROM organizations WHERE id=?').get(c.id);if(!row)throw new OrganizationError('Organizasyon bulunamadı.',404);
   const v=JSON.parse(String(row.data)) as Organization;
   if(v.version!==c.version)throw new OrganizationError('Organizasyon değişti. Kaydı yenileyin.',409);
@@ -36,11 +37,6 @@ export function organizationFinanceCommand(d:DatabaseSync,input:unknown,actorId:
    const quoteLines=[...(v.fee?[{id:'fee',name:'Organizasyon / Servis Bedeli',quantity:1,price:v.fee,productId:undefined,variant:undefined}]:[]),...v.lines],now=new Date().toISOString();
    for(const l of quoteLines){const lineId=randomUUID();d.prepare('INSERT INTO pos_lines(id,ticket_id,item_id,name,variant,unit_price,quantity,note,source,actor,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(lineId,t.id,l.productId||`org:${v.id}:${l.id}`,l.name,l.variant||'',l.price,l.quantity,'Organizasyon teklifi','cashier',actorName,now);d.prepare('INSERT INTO organization_quote_lines VALUES(?,?)').run(lineId,v.id);}
    recordOrderActivity(d,t.id);t=ticket(d,t.id);
-  }
-  if(c.action==='deposit'){
-   const before=new Set(t.payments.map(p=>p.id));t=executePos(d,c.request_id,{action:'pay',ticket_id:t.id,version:t.version,amount:c.amount!,method:c.method!,reference:'Organizasyon kaporası',close:false},actorName);
-   const payment=t.payments.find(p=>!before.has(p.id));if(!payment)throw new OrganizationError('Kapora kaydı doğrulanamadı.');
-   d.prepare('INSERT INTO organization_deposits VALUES(?,?,?,?)').run(payment.id,v.id,c.request_id,actorId);
   }
   d.prepare('INSERT INTO organization_financial_requests VALUES(?,?,?,?,?)').run(c.request_id,payload,t.id,actorId,new Date().toISOString());
   d.exec('COMMIT');return organizationFinance(d,c.id);

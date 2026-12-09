@@ -39,7 +39,7 @@ body:has(.kitchen-shell) .pos-ticket-workspace{left:88px;top:65px;bottom:calc(64
 .kitchen-nav{display:flex;flex:1 1 auto;flex-direction:column;gap:4px;min-height:60px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#53705e transparent}
 .kitchen-nav>button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex-shrink:0;width:100%;min-height:53px;border:0;border-radius:9px;padding:9px 3px;background:transparent;color:#b6cdc0;transition:background .15s,color .15s}
 .kitchen-nav>button:hover{background:#284d3b;color:white}.kitchen-nav>button[aria-current=page]{background:#315644;color:white}
-.kitchen-nav>button>span{font-size:9px;line-height:1.25;text-align:center;overflow-wrap:break-word}
+.kitchen-nav>button>span{display:block;width:100%;min-width:0;max-width:100%;font-size:9px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
 .kitchen-nav-count{position:absolute;right:5px;top:3px;min-width:15px;padding:1px 3px;border-radius:8px;font-size:9px;color:#183f30;background:#d6e6a5}
 .kitchen-nav-divider{display:block;flex-shrink:0;height:1px;margin:5px 12px;background:linear-gradient(90deg,transparent,#c5d8c23d,transparent)}
 .kitchen-nav>button{box-shadow:inset 2px 0 transparent}

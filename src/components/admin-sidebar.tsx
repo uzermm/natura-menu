@@ -14,7 +14,7 @@ export function AdminSidebar({links,active,operator,onNavigate,onLogout,openCall
   </a>
   <nav aria-label="Ana menü" className="kitchen-nav">{links.map((link,index)=>{
    const count=link.id==='pos'?openCalls:0;
-   return <Fragment key={link.id}>{index>0&&area(links[index-1].id)!==area(link.id)&&<span role="separator" className="kitchen-nav-divider"/>}<button data-area={area(link.id)} type="button" title={link.label} aria-current={active===link.id?'page':undefined} onClick={()=>onNavigate(link.id)}>{link.id==='onlineOrders'?<img className="kitchen-courier-icon" src="/icons/online-courier.png" width={30} height={30} alt=""/>:<link.icon size={21} aria-hidden="true"/>}<span>{link.label}</span>{count>0&&<b className="kitchen-nav-count">{count}</b>}</button></Fragment>;
+   return <Fragment key={link.id}>{index>0&&area(links[index-1].id)!==area(link.id)&&<span role="separator" className="kitchen-nav-divider"/>}<button data-area={area(link.id)} type="button" title={link.label} aria-label={link.id==='organizations'?link.label:undefined} aria-current={active===link.id?'page':undefined} onClick={()=>onNavigate(link.id)}>{link.id==='onlineOrders'?<img className="kitchen-courier-icon" src="/icons/online-courier.png" width={30} height={30} alt=""/>:<link.icon size={21} aria-hidden="true"/>}<span>{link.id==='organizations'?<>Organizas<wbr/>yonlar</>:link.label}</span>{count>0&&<b className="kitchen-nav-count">{count}</b>}</button></Fragment>;
   })}</nav>
   <div className="kitchen-sidebar-bottom">
    <a href="/menu" target="_blank" rel="noreferrer" className="kitchen-menu-link" title="Müşteri menüsünü görüntüle"><ExternalLink size={17}/><span>QR Menü</span></a>

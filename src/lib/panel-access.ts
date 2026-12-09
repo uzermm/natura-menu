@@ -1,6 +1,6 @@
 import type {Operator,OperatorRole} from './employee-session.ts';
 
-const operations=['onlineOrders','onlineReviews','pos','quick','accounts','summary'];
+const operations=['onlineOrders','onlineReviews','pos','quick','organizations','accounts','summary'];
 export function panelSections(role:OperatorRole):string[]{
  if(role==='ai_manager')return [];
  if(role==='admin')return [...operations,'menu','settings'];

@@ -1,3 +1,4 @@
+import {isOrganizationDeposit,syncOrganizationTicket} from './organization-lifecycle.ts';
 import {campaignUnitPrice} from './campaign.ts';
 import type {Campaign} from './types.ts';
 import {initOrderActivity,recordOrderActivity} from './order-activity.ts';
@@ -46,7 +47,7 @@ export function initPos(d:DatabaseSync){initMenuVisibility(d);d.exec(`
   d.exec('CREATE INDEX IF NOT EXISTS pos_open_service ON pos_tickets(status,service_type,opened_at)');initOperations(d);initOrderActivity(d);
  });
 }
-function atomic<T>(d:DatabaseSync,fn:()=>T):T{d.exec('BEGIN IMMEDIATE');try{const result=fn();d.exec('COMMIT');return result;}catch(error){d.exec('ROLLBACK');throw error;}}
+function atomic<T>(d:DatabaseSync,fn:()=>T):T{const nested=d.isTransaction,name='pos_'+randomUUID().replaceAll('-','');d.exec(nested?'SAVEPOINT '+name:'BEGIN IMMEDIATE');try{const result=fn();d.exec(nested?'RELEASE '+name:'COMMIT');return result;}catch(error){d.exec(nested?'ROLLBACK TO '+name+';RELEASE '+name:'ROLLBACK');throw error;}}
 function event(d:DatabaseSync,ticketId:string|null,action:string,actor:string,data:unknown){d.prepare('INSERT INTO pos_events VALUES(?,?,?,?,?,?)').run(randomUUID(),ticketId,action,actor,JSON.stringify(data),new Date().toISOString());}
 function amount(value:number,allowZero=false){if(!Number.isSafeInteger(value)||value<(allowZero?0:1)||value>100000000)throw new PosError('Geçerli bir tutar girin.');}
 function quantity(value:number){if(!Number.isInteger(value)||value<1||value>999)throw new PosError('Adet 1–999 arasında olmalı.');}
@@ -143,10 +144,11 @@ export function executePos(d:DatabaseSync,requestId:string,command:PosCommand,ac
   }
   else{
    id=command.ticket_id;const financial=command.action==='refund'||command.action==='correct_payment'||command.action==='reopen',t=financial?ticket(d,id):editable(d,id,command.version);if(t.version!==command.version)throw new PosError('Adisyon değişti. Güncel halini kontrol edin.',409);
+   if(t.organization_id){if(['move','label','discount'].includes(command.action)||command.quick)throw new PosError('Organizasyon hesabının adı, indirimi veya bağlantısı değiştirilemez.');if('line_id' in command&&d.prepare('SELECT 1 FROM organization_quote_lines WHERE line_id=?').get(command.line_id))throw new PosError('Teklif kalemleri korunuyor. Yeni tüketimleri ayrı ürün olarak ekleyin.');}
    if(t.linked_account_id&&(command.quick||command.action==='label'||command.action==='move'||('method' in command&&command.method==='account')))throw new PosError('Cari siparişinin hesabı değiştirilemez; ödemeyi nakit veya kart ile alın.');
    if(command.quick){if(t.service_type==='table')throw new PosError('Masa adisyonuna hızlı sipariş bilgisi eklenemez.');const meta=quickMetadata(command.quick);d.prepare('UPDATE pos_tickets SET account_name=?,service_type=? WHERE id=?').run(meta.account_name,meta.service_type,id);t.account_name=meta.account_name;t.service_type=meta.service_type;}
    if(command.action==='reopen'){reopenTicket(d,t,businessDay(d).day_id,command.reason);}
-   else if(command.action==='refund'||command.action==='correct_payment'){adjustPayment(d,t,command,actor);}
+   else if(command.action==='refund'||command.action==='correct_payment'){adjustPayment(d,t,command,actor,t.status==='open'&&!!t.organization_id&&isOrganizationDeposit(d,command.payment_id));}
    else if(command.action==='label'){
     if(t.service_type==='table')throw new PosError('Hesap adı yalnız hızlı siparişlerde değiştirilebilir.');const meta=quickMetadata(command);d.prepare('UPDATE pos_tickets SET account_name=?,service_type=? WHERE id=?').run(meta.account_name,meta.service_type,id);
    }else if(command.action==='add'){
@@ -173,7 +175,7 @@ export function executePos(d:DatabaseSync,requestId:string,command:PosCommand,ac
     tableRange(d,command.table);if(command.table===t.table_number)throw new PosError('Farklı bir masa seçin.');
     const destination=d.prepare("SELECT id FROM pos_tickets WHERE table_number=? AND status='open' AND service_type='table'").get(command.table);
     if(destination){
-     const target=ticket(d,String(destination.id));if(command.target_ticket_id!==target.id||command.target_version!==target.version)throw new PosError('Hedef masa değişti. Güncel hesabı kontrol edip yeniden seçin.',409);
+     const target=ticket(d,String(destination.id));if(target.organization_id)throw new PosError('Organizasyon hesabına adisyon birleştirilemez.');if(command.target_ticket_id!==target.id||command.target_version!==target.version)throw new PosError('Hedef masa değişti. Güncel hesabı kontrol edip yeniden seçin.',409);
      const sourceNote=command.ticket_note?.trim()??t.note,combinedNote=[target.note,sourceNote?`${ticketLabel(t)}: ${sourceNote}`:''].filter(Boolean).join(' · ');if(combinedNote.length>500)throw new PosError('Birleşen masa notları 500 karakteri aşıyor. Önce notları kısaltın.');
      const snapshot={...t,note:sourceNote},now=new Date().toISOString();
      d.prepare('UPDATE pos_lines SET ticket_id=? WHERE ticket_id=?').run(target.id,id);
@@ -207,7 +209,7 @@ export function executePos(d:DatabaseSync,requestId:string,command:PosCommand,ac
    bump(d,id);event(d,id,command.action,actor,{command,before:{table:t.table_number,total:t.total,paid:t.paid}});
   }
   if(!mergedSource&&'ticket_note' in command&&command.ticket_note!==undefined){if(typeof command.ticket_note!=='string'||command.ticket_note.trim().length>500)throw new PosError('Not en fazla 500 karakter olabilir.');d.prepare('UPDATE pos_tickets SET note=? WHERE id=?').run(command.ticket_note.trim(),id);}
-  d.prepare('INSERT INTO pos_requests VALUES(?,?,?,?)').run(requestId,payload,id,new Date().toISOString());return ticket(d,id);
+  d.prepare('INSERT INTO pos_requests VALUES(?,?,?,?)').run(requestId,payload,id,new Date().toISOString());const result=ticket(d,id);syncOrganizationTicket(d,result,actor);return result;
  });
 }
 export function openAccountTicket(d:DatabaseSync,id:string):Ticket|null{if(!d.prepare('SELECT 1 FROM pos_accounts WHERE id=?').get(id))throw new PosError('Cari hesap bulunamadı.',404);const row=d.prepare("SELECT id FROM pos_tickets WHERE linked_account_id=? AND status='open'").get(id);return row?ticket(d,String(row.id)):null;}

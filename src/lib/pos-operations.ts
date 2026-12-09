@@ -70,10 +70,10 @@ export function dayTotals(d:DatabaseSync){
  return {...day,open_tables_total:Number(openTables.remaining),open_tables_count:Number(openTables.count),opening_cash:openingCash,opening_breakdown:openingRows,date:date(new Date(day.opened_at)),...totals,closed_count:Number(closed.count),discount:Number(closed.discount),refunds,cash_in:0,cash_out:0,expected_cash:openingCash+totals.cash};
 }
 export type PaymentChange={action:'refund';payment_id:string;amount:number;reason:string}|{action:'correct_payment';payment_id:string;method:PaymentMethod;account_id?:string;reason:string};
-export function adjustPayment(d:DatabaseSync,t:Ticket,c:PaymentChange,actor:string){
+export function adjustPayment(d:DatabaseSync,t:Ticket,c:PaymentChange,actor:string,advance=false){
  if(t.merged_into)throw new PosError('Birleştirilmiş kaynak yerine hedef adisyonu açın.');
  const p=d.prepare('SELECT p.*,p.amount-COALESCE((SELECT SUM(a.amount) FROM pos_payment_adjustments a WHERE a.payment_id=p.id),0) AS available FROM pos_payments p WHERE p.id=? AND p.ticket_id=?').get(c.payment_id,t.id);if(!p)throw new PosError('Ödeme bulunamadı.');
- const available=Number(p.available),value=c.action==='refund'?c.amount:available,reason=c.reason.trim();if(!reason||reason.length>500)throw new PosError('İşlem nedenini yazın.');if(!Number.isSafeInteger(value)||value<=0||value>available)throw new PosError('Tutar kalan iade edilebilir ödemeyi aşıyor.');
+ const available=Number(p.available),value=c.action==='refund'?c.amount:available,reason=(advance&&c.action==='refund'?'Kapora iadesi · ':'')+c.reason.trim();if(!c.reason.trim()||reason.length>500)throw new PosError('İşlem nedenini yazın.');if(!Number.isSafeInteger(value)||value<=0||value>available)throw new PosError('Tutar kalan iade edilebilir ödemeyi aşıyor.');
  const day=businessDay(d),id=randomUUID(),now=new Date().toISOString();let replacement:string|null=null;
  if(c.action==='correct_payment'){
   if(p.day_id!==day.day_id)throw new PosError('Ödeme türü yalnız açık günün kayıtlarında düzeltilebilir.');
@@ -83,19 +83,21 @@ export function adjustPayment(d:DatabaseSync,t:Ticket,c:PaymentChange,actor:stri
   if(c.method==='account')d.prepare('INSERT INTO pos_ledger(id,account_id,ticket_id,amount,method,note,actor,created_at,day_id) VALUES(?,?,?,?,?,?,?,?,?)').run(randomUUID(),c.account_id!,t.id,value,'account',`Ödeme türü düzeltildi · ${reason}`,actor,now,day.day_id);
   d.prepare('UPDATE pos_payment_items SET payment_id=? WHERE payment_id=?').run(replacement,p.id);
  }
- d.prepare('INSERT INTO pos_payment_adjustments VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,p.id,c.action==='refund'?'refund':'correction',value,p.method,reason,actor,now,day.day_id,replacement);
+ // Returning an advance reverses collection; it does not refund the future sale.
+ d.prepare('INSERT INTO pos_payment_adjustments VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,p.id,c.action==='refund'&&!advance?'refund':'correction',value,p.method,reason,actor,now,day.day_id,replacement);
  if(p.method==='account'){
   // A later refund can create customer credit on an archived account.
   d.prepare('UPDATE pos_accounts SET deleted_at=NULL,is_active=0 WHERE id=? AND deleted_at IS NOT NULL').run(p.account_id);
   d.prepare('INSERT INTO pos_ledger(id,account_id,ticket_id,amount,method,note,actor,created_at,day_id) VALUES(?,?,?,?,?,?,?,?,?)').run(randomUUID(),p.account_id,t.id,-value,'account_refund',`${c.action==='refund'?'Cari iadesi':'Ödeme türü düzeltmesi'} · ${reason}`,actor,now,day.day_id);
  }
- if(c.action==='refund'){
+ if(c.action==='refund'&&!advance){
   const allocations=d.prepare('SELECT a.id,a.amount-COALESCE((SELECT SUM(r.amount) FROM pos_refund_items r WHERE r.allocation_id=a.id),0) AS available FROM pos_payment_items a WHERE a.payment_id=? ORDER BY a.rowid').all(p.id),sum=allocations.reduce((s,a)=>s+Number(a.available),0);let prefix=0;
   if(sum>0)for(const a of allocations){const next=prefix+Number(a.available),part=Number(BigInt(next)*BigInt(value)/BigInt(sum)-BigInt(prefix)*BigInt(value)/BigInt(sum));if(part>0)d.prepare('INSERT INTO pos_refund_items VALUES(?,?,?)').run(id,a.id,part);prefix=next;}
  }
 }
 export function keepCariTickets(d:DatabaseSync){
  d.exec('CREATE TEMP TABLE IF NOT EXISTS pos_keep_tickets(id TEXT PRIMARY KEY);DELETE FROM pos_keep_tickets;INSERT OR IGNORE INTO pos_keep_tickets SELECT ticket_id FROM pos_ledger WHERE ticket_id IS NOT NULL;INSERT OR IGNORE INTO pos_keep_tickets SELECT id FROM pos_tickets WHERE linked_account_id IS NOT NULL');
+ if(d.prepare("SELECT 1 FROM sqlite_master WHERE name='organization_financial_requests'").get())d.exec('INSERT OR IGNORE INTO pos_keep_tickets SELECT ticket_id FROM organization_financial_requests');
  let changed;do{changed=Number(d.prepare('INSERT OR IGNORE INTO pos_keep_tickets SELECT merged_into FROM pos_tickets WHERE id IN (SELECT id FROM pos_keep_tickets) AND merged_into IS NOT NULL').run().changes)+Number(d.prepare('INSERT OR IGNORE INTO pos_keep_tickets SELECT id FROM pos_tickets WHERE merged_into IN (SELECT id FROM pos_keep_tickets)').run().changes);}while(changed);
 }
 export function cariExport(d:DatabaseSync){keepCariTickets(d);const tables={accounts:d.prepare('SELECT * FROM pos_accounts').all(),ledger:d.prepare('SELECT * FROM pos_ledger').all(),tickets:d.prepare('SELECT * FROM pos_tickets WHERE id IN (SELECT id FROM pos_keep_tickets)').all(),lines:d.prepare('SELECT * FROM pos_lines WHERE ticket_id IN (SELECT id FROM pos_keep_tickets)').all(),payments:d.prepare('SELECT * FROM pos_payments WHERE ticket_id IN (SELECT id FROM pos_keep_tickets)').all(),allocations:d.prepare('SELECT a.* FROM pos_payment_items a JOIN pos_payments p ON p.id=a.payment_id WHERE p.ticket_id IN (SELECT id FROM pos_keep_tickets)').all(),adjustments:d.prepare('SELECT a.* FROM pos_payment_adjustments a JOIN pos_payments p ON p.id=a.payment_id WHERE p.ticket_id IN (SELECT id FROM pos_keep_tickets)').all(),collection_adjustments:d.prepare('SELECT * FROM pos_collection_adjustments').all(),refund_items:d.prepare('SELECT r.* FROM pos_refund_items r JOIN pos_payment_adjustments a ON a.id=r.adjustment_id JOIN pos_payments p ON p.id=a.payment_id WHERE p.ticket_id IN (SELECT id FROM pos_keep_tickets)').all()};return {format:'natura-cari',version:1,created_at:new Date().toISOString(),tables};}

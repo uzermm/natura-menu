@@ -1,8 +1,9 @@
 'use client';
+import dynamic from 'next/dynamic';
 import {refreshPanel} from '@/lib/panel-refresh';
 import type {Operator} from '@/lib/employee-session';
 import { useEffect,useRef,useState } from 'react';
-import { AlertCircle,Printer,PrinterCheck,RefreshCw,Check,Truck,MessageSquare,UtensilsCrossed,Wallet,History,Banknote,ShoppingBag,ImagePlus,Layers,Plus,Settings2,Volume2,VolumeX,LogOut,Menu,X } from 'lucide-react';
+import { CalendarDays,AlertCircle,Printer,PrinterCheck,RefreshCw,Check,Truck,MessageSquare,UtensilsCrossed,Wallet,History,Banknote,ShoppingBag,ImagePlus,Layers,Plus,Settings2,Volume2,VolumeX,LogOut,Menu,X } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
@@ -35,8 +36,9 @@ import { api } from '@/lib/client';
 import { thumbnail,type Category,type Item,type Settings,type WaiterCall } from '@/lib/types';
 
 type State={categories:Category[];settings:Settings;calls:WaiterCall[]};
-type Page='onlineOrders'|'onlineReviews'|'accounts'|'summary'|'pos'|'quick'|'menu'|'settings';
-const links=[{id:'onlineOrders',label:'Online',icon:Truck},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'summary',label:'Adisyonlar',icon:Banknote},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
+const OrganizationsPanel=dynamic(()=>import('./organizations-panel').then(module=>module.OrganizationsPanel),{loading:()=> <p className="p-4 text-sm text-slate-500">Organizasyonlar yükleniyor…</p>});
+type Page='organizations'|'onlineOrders'|'onlineReviews'|'accounts'|'summary'|'pos'|'quick'|'menu'|'settings';
+const links=[{id:'onlineOrders',label:'Online',icon:Truck},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'organizations',label:'Organizasyonlar',icon:CalendarDays},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'summary',label:'Adisyonlar',icon:Banknote},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
 const cents=(value:string)=>Math.round(Number(value.replace(',','.'))*100);
 const tryAmount=(value:number)=>(value/100).toString();
 function blankItem(category_id:string,position:number):Item{return {id:'',category_id,name:'',description:'',price:0,image_url:'',image_generated:false,display_order:position,is_active:true,sold_out:false,featured:false,allergens:[],allergens_verified:false,tags:[],variants:[],original_price:null};}
@@ -50,7 +52,7 @@ export default function AdminPanel({initial,operator}:{initial:State;operator:Op
  const [noticeError,setNoticeError]=useState(false),[noticePending,setNoticePending]=useState(false);
  useEffect(()=>{const feedback=(event:Event)=>{const detail=(event as CustomEvent).detail;if(typeof detail?.message==='string')toast(detail.message,!!detail.error,!!detail.pending);};window.addEventListener('natura:online-feedback',feedback);return()=>window.removeEventListener('natura:online-feedback',feedback);},[]);
  const [currentUsername,setCurrentUsername]=useState(operator.username);
- const [refreshToken,setRefreshToken]=useState(0);
+ const [refreshToken,setRefreshToken]=useState(0);const [organizationTicket,setOrganizationTicket]=useState('');
  const [printAvailable,setPrintAvailable]=useState(false);
  useEffect(()=>{const update=(event:Event)=>setPrintAvailable(!!(event as CustomEvent).detail);window.addEventListener('natura:print-available',update);return()=>window.removeEventListener('natura:print-available',update);},[]);
  function onlineCommand(action:string){window.dispatchEvent(new CustomEvent('natura:online-command',{detail:action}));}
@@ -93,9 +95,10 @@ export default function AdminPanel({initial,operator}:{initial:State;operator:Op
    </div>
    {live.showReconnectWarning&&<div role="alert" className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Canlı bağlantı yeniden kuruluyor. Otomatik yenileme sürüyor.</div>}
    {error&&<div role="alert" className="mb-5 flex items-center gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button aria-label="Hatayı kapat" className="ml-auto h-8 w-8" onClick={()=>setError('')}><X size={16}/></button></div>}
+   {page==='organizations'&&(operator.role==='admin'||operator.role==='cashier')&&<OrganizationsPanel identity={operator.id} onOpenTicket={id=>{setOrganizationTicket(id);setPage('pos');const url=new URL(location.href);url.searchParams.set('section','pos');history.replaceState(null,'',url);}} categories={state.categories} isAdmin={operator.role==='admin'}/>}
    {page==='menu'&&<AdminMenuManager categories={state.categories} busy={busy} onEditCategory={setEditingCategory} onDeleteCategory={c=>requestDelete('categories',c.id,c.name)} onAddItem={c=>setEditingItem(blankItem(c.id,Math.max(-1,...c.items.map(i=>i.display_order))+1))} onEditItem={setEditingItem} onDeleteItem={i=>requestDelete('items',i.id,i.name)} onToggleCategory={c=>run(async()=>{await api('/api/admin/categories',{...c,qr_visible:c.qr_visible===false});await reload();})} onToggleItem={i=>run(async()=>{await api('/api/admin/items',{...i,qr_visible:i.qr_visible===false});await reload();})} onMoveCategory={(id,direction)=>reorder('categories',id,direction)} onMoveItem={(i,direction)=>reorder('items',i.id,direction,i.category_id)} onBulkPrices={id=>{setCategoryFilter(id);setBulkOpen(true);}}/>}
 
-   {(operator.role==='admin'||operator.role==='cashier'||operator.role==='waiter')&&(page==='pos'||page==='quick'||page==='accounts'||page==='summary')&&<PosPanel key={page} role={operator.role} view={page} categories={state.categories} tableCount={state.settings.table_count} calls={state.calls} refreshToken={refreshToken} onResolveCall={async id=>{await api('/api/admin/calls',{id});await reload();}}/>}
+   {(operator.role==='admin'||operator.role==='cashier'||operator.role==='waiter')&&(page==='pos'||page==='quick'||page==='accounts'||page==='summary')&&<PosPanel initialTicketId={organizationTicket} onTicketOpened={()=>setOrganizationTicket('')} onOpenOrganizations={()=>{setPage('organizations');const url=new URL(location.href);url.searchParams.set('section','organizations');history.replaceState(null,'',url);}} key={page} role={operator.role} view={page} categories={state.categories} tableCount={state.settings.table_count} calls={state.calls} refreshToken={refreshToken} onResolveCall={async id=>{await api('/api/admin/calls',{id});await reload();}}/>}
 
   </main>
   {operator.role!=='kitchen'&&<ConnectionDock status={onlineStatus} canEditHours={operator.role==='admin'}/>}

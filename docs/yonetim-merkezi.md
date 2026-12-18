@@ -3,9 +3,9 @@
 Panel menüsü veya AI Manager → Yönetim Merkezi → /ai-manager/yonetim
 
 ## Kurulum
-- İlk açılışta kapalıdır. Yalnız sahibin kullandığı bağımsız ana yönetici hesabının kullanıcı adını NATURA_OWNER_USERNAME olarak sunucuda tanımlayın. Ana oturumu personel de kullanıyorsa bu ayarı etkinleştirmeyin. Rolü admin olan diğer personel ve portal hesapları kabul edilmez.
-- İstenirse yalnız bu amaçla ayrılmış ai_manager çalışan hesabının tam kimliğini NATURA_FINANCE_READER_ID olarak tanımlayın. Boş bırakılırsa raporu yalnız sahibi görür. Hesap ve yedek erişimi olan sunucu yöneticileri uygulama erişim kontrollerinin dışındadır. Hesabı paylaşmayın.
-- Önce kopyada deneyin. Canlı geçişten önce natura.sqlite yedeğini doğrulayın. İlk kayıtta owner_closings tablosu oluşturulur. Her düzeltme aynı günün yeni bir sürümüdür. Ortam ayarlarını kaldırıp yeniden başlatmak ekranı kapatır, kayıtlar silinmez.
+- Sadece kişisel ana yönetici hesabıyla Yönetim Merkezi'ni açın. Özel kapanışı etkinleştir seçeneği sunucudaki DATA_DIR dizininde .natura-closing.key dosyası oluşturur. Bu dosyayı ilk girişten hemen sonra veritabanından ayrı ve güvenli biçimde yedekleyin. Anahtar kaybolduğunda yeni anahtar eskisini açamaz. Geri yüklemede aynı anahtarı geri getirin. Ana yönetici hesabını paylaşmayın.
+- İsteğe bağlı NATURA_OWNER_USERNAME, erişimi mevcut ana kullanıcı adına sabitler. Başka bir kullanıcı adı yazılırsa ekran kapanır. Ana yönetici dışındaki yöneticiler kabul edilmez.
+- Okuyucu varsayılan olarak yoktur. Ana yönetici ekranın altında tek bir özel AI Manager hesabını yetkilendirebilir ve bu izni kaldırabilir. Hesap parolası veya kullanıcı adı değişirse yeniden izin gerekir. Bu izin bir sohbeti teknik olarak tanımaz, hesabı tanır.
 - Test için node --test tests/daily-close.test.ts çalıştırın. Tarayıcıda ana yönetici, farklı yönetici, kasiyer ve özel okuyucu oturumlarıyla doğrudan URL ve POST erişimini ayrı ayrı kontrol edin. Oturum açmadan ve farklı kaynaktan yazma engellenmelidir.
 
 ## Her akşam
@@ -17,6 +17,6 @@ Panel menüsü veya AI Manager → Yönetim Merkezi → /ai-manager/yonetim
 
 ## Kapanışların gizliliği
 
-NATURA_CLOSING_KEY zorunludur. 32 rastgele baytı 64 onaltılık karakter olarak güvenli bir ortamda üretin (ör. openssl rand -hex 32). Yalnız sunucunun gizli ayarlarında tutun. Anahtarın ayrı bir kopyasını sahibin parola kasasında saklayın. Anahtarı sohbete, depoya veya veritabanı yedeğine eklemeyin. Anahtar kaybı kayıtların okunamamasına yol açar. Anahtar değişimi veri taşıma gerektirir.
+İlk etkinleştirmeden önce yerel dosya yerine isteğe bağlı NATURA_CLOSING_KEY kullanılabilir. Bu durumda anahtar önceden kurulmuş olur. Mevcut dosyayı geçersiz kılacak farklı anahtar tanımlamayın. 32 rastgele baytı 64 onaltılık karakter olarak güvenli bir ortamda üretin (ör. openssl rand -hex 32). Yalnız sunucunun gizli ayarlarında tutun. Anahtarın ayrı bir kopyasını sahibin parola kasasında saklayın. Anahtarı sohbete, depoya veya veritabanı yedeğine eklemeyin. Anahtar kaybı kayıtların okunamamasına yol açar. Anahtar değişimi veri taşıma gerektirir.
 
 Gün ve sürüm açık kalır. Beyan tutarları, kayıt saati ve karşılaştırma anındaki POS değerleri AES-256-GCM ile şifrelenir. Mevcut POS kayıtları ve yetkileri değişmez. Çalışan sunucuya veya dağıtım sırlarına tam yetkili kişi anahtara erişebilir. Sadece sahibi tarafından yönetilen bir sunucu kullanın. Paylaşılan yönetici veya AI Manager hesabına yetki vermeyin. Özel okuyucu hesabının parolasını değiştirme yetkisini de sınırlandırın. Hesap doğrulanana kadar okuyucu kimliğini boş bırakın.

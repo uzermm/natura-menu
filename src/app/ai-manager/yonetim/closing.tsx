@@ -1,7 +1,8 @@
 'use client';
 import {useState,type FormEvent} from 'react';
 import {money} from '@/lib/types';
-import {cents,type ClosingView} from '@/lib/daily-close';
+import {cents} from '@/lib/closing-money';
+import type {ClosingView} from '@/lib/daily-close';
 
 const label=(s:string)=>s.split('-').reverse().join('.');
 const input=(n?:number)=>n==null?'':(n/100).toFixed(2).replace('.',',');

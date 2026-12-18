@@ -17,11 +17,7 @@ export function validDay(day:string){
   return /^20\d\d-\d\d-\d\d$/.test(day) && day<=todayTR() &&
     Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10)===day;
 }
-export function cents(input:string){
-  const match=/^(\d{1,8}|\d{1,3}(?:\.\d{3}){1,2})(?:,(\d{1,2}))?$/.exec(input.trim());
-  if(!match)return null;
-  return Number(match[1].replaceAll('.',''))*100+Number((match[2]??'').padEnd(2,'0'));
-}
+export {cents} from './closing-money.ts';
 export function configuredKey(){
   const hex=process.env.NATURA_CLOSING_KEY;
   return hex && /^[a-f0-9]{64}$/i.test(hex)?Buffer.from(hex,'hex'):null;

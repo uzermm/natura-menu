@@ -15,6 +15,9 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in Dokploy Environment}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in Dokploy Environment}
       DATA_DIR: /app/data
+      NATURA_OWNER_USERNAME: ${NATURA_OWNER_USERNAME:-}
+      NATURA_FINANCE_READER_ID: ${NATURA_FINANCE_READER_ID:-}
+      NATURA_CLOSING_KEY: ${NATURA_CLOSING_KEY:-}
     volumes:
       - natura_data:/app/data
       - online_data:/app/online-data

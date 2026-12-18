@@ -1,0 +1,14 @@
+.closebook{max-width:1100px;margin:auto;padding:clamp(14px,3vw,40px);font:15px/1.5 system-ui;color:#183e31}
+.closebook header,.cb-row,.cb-total,.cb-date{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.closebook header{margin:16px 0}.closebook h1{font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:-1px}
+.closebook h2,.cb-total strong{font-size:19px;font-weight:700}.closebook p{color:#53675f;margin:12px 0;font-size:14px}
+.cb-grid,.cb-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.closebook section{border:1px solid #dce6df;border-radius:18px;background:white;padding:clamp(14px,2vw,24px);margin-bottom:16px;overflow:auto}
+.closebook input,.closebook button{background:#f6f9f7;border:1px solid #bfd1c7;color:inherit;border-radius:10px;padding:10px;font-size:16px}
+.closebook button{cursor:pointer}.closebook button:disabled{opacity:.55;cursor:default}.cb-date{margin-top:14px}
+.cb-fields input{width:100%;margin-top:4px;box-sizing:border-box}.closebook .cb-save{background:#16533c;color:white;width:100%;margin-top:18px}
+.closebook table{width:100%;font-variant-numeric:tabular-nums;text-align:right}.closebook th:first-child{text-align:left}
+.closebook td,.closebook th,.cb-row{padding:12px 0;border-bottom:1px solid #e4ece7}
+.closebook .cb-note{background:#f0f6ec;padding:14px;border-radius:10px;color:#224a38}.closebook [role=alert]{color:#974822}
+.closebook a{color:#12674e;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:780px){.cb-grid{grid-template-columns:1fr;gap:0}.closebook table{font-size:13px}}

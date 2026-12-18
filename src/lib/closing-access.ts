@@ -3,9 +3,11 @@ import {validSession} from './auth';
 import {adminUsername} from './usernames';
 import {employeeSession} from './employee-session';
 import {db} from './db';
-import {access} from './daily-close';
+import {access,configuredKey} from './daily-close';
 
 export async function closingAccess(){
+  if(!configuredKey()||!process.env.NATURA_OWNER_USERNAME)return null;
+  if(process.env.NATURA_OWNER_USERNAME!==adminUsername(db()))return null;
   const jar=await cookies();
   const primary=validSession(jar.get('natura_session')?.value);
   const op=primary

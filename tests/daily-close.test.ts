@@ -1,7 +1,9 @@
+import {randomBytes} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {access,appendClosing,readClosing,cents,validDay} from '../src/lib/daily-close.ts';
+process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
 const day='2025-12-17';
 function fixture(){
  const d=new DatabaseSync(':memory:');
@@ -55,4 +57,20 @@ test('missing source is unknown, corrections retain history without doubling sal
  assert.equal(v.recent[0].card,300);
  assert.deepEqual(v.pos,{cash:0,card:300});
  d.close();
+});
+test('closing amounts are sealed and unavailable without the correct server key',()=>{
+ const d=fixture();
+ const key=process.env.NATURA_CLOSING_KEY!;
+ try{
+   appendClosing(d,day,{cash:1234567,card:213},0);
+   assert.deepEqual(Object.keys(d.prepare('SELECT * FROM owner_closings').get()!),['day','revision','sealed']);
+   delete process.env.NATURA_CLOSING_KEY;
+   assert.throws(()=>readClosing(d,day));
+   process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+   assert.throws(()=>readClosing(d,day));
+   process.env.NATURA_CLOSING_KEY=key;
+   assert.equal(readClosing(d,day).entries[0].cash,1234567);
+   d.exec('UPDATE owner_closings SET revision=2');
+   assert.throws(()=>readClosing(d,day));
+ }finally{process.env.NATURA_CLOSING_KEY=key;d.close();}
 });

@@ -14,3 +14,9 @@ Panel menüsü veya AI Manager → Yönetim Merkezi → /ai-manager/yonetim
 3. Tutar yoksa 0 yazın. Eksik bilgiyi sıfırla doldurmayın. Örneğin 12.000,50 TL için 12000,50 yazın. Gün değiştirirken önce Aç düğmesine basın.
 4. Pozitif fark bildirimin yüksek olduğunu gösterir. Önce ödeme yöntemi, iadeler, kapora, cari tahsilat ve saat aralığını inceleyin. Hiç hareket bulunmayan günde fark hesaplanmaz. Son yedi kayıt kaydetme anındaki farkı gösterir. Günü açınca sistem yeniden hesaplar.
 5. Bildirilen tahsilat POS'a eklenmez, otomatik satış fişi açılmaz. Tahsilat farkı tek başına kayıtsız satış veya kâr değildir. Bu ekran iki Excel dosyasına ihtiyaç duymaz.
+
+## Kapanışların gizliliği
+
+NATURA_CLOSING_KEY zorunludur. 32 rastgele baytı 64 onaltılık karakter olarak güvenli bir ortamda üretin (ör. openssl rand -hex 32). Yalnız sunucunun gizli ayarlarında tutun. Anahtarın ayrı bir kopyasını sahibin parola kasasında saklayın. Anahtarı sohbete, depoya veya veritabanı yedeğine eklemeyin. Anahtar kaybı kayıtların okunamamasına yol açar. Anahtar değişimi veri taşıma gerektirir.
+
+Gün ve sürüm açık kalır. Beyan tutarları, kayıt saati ve karşılaştırma anındaki POS değerleri AES-256-GCM ile şifrelenir. Mevcut POS kayıtları ve yetkileri değişmez. Çalışan sunucuya veya dağıtım sırlarına tam yetkili kişi anahtara erişebilir. Sadece sahibi tarafından yönetilen bir sunucu kullanın. Paylaşılan yönetici veya AI Manager hesabına yetki vermeyin. Özel okuyucu hesabının parolasını değiştirme yetkisini de sınırlandırın. Hesap doğrulanana kadar okuyucu kimliğini boş bırakın.

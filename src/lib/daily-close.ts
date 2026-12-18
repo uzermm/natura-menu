@@ -1,3 +1,4 @@
+import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
 
 export type Pair={cash:number;card:number};
@@ -20,6 +21,29 @@ export function cents(input:string){
   if(!match)return null;
   return Number(match[1].replaceAll('.',''))*100+Number((match[2]??'').padEnd(2,'0'));
 }
+export function configuredKey(){
+  const hex=process.env.NATURA_CLOSING_KEY;
+  return hex && /^[a-f0-9]{64}$/i.test(hex)?Buffer.from(hex,'hex'):null;
+}
+function requireKey(){
+  const key=configuredKey();
+  if(!key)throw Error('Kapanış anahtarı eksik.');
+  return key;
+}
+function unseal(row:{day:string;revision:number;sealed:string}):Entry{
+  const data=Buffer.from(row.sealed,'base64');
+  const decipher=createDecipheriv('aes-256-gcm',requireKey(),data.subarray(0,12));
+  decipher.setAAD(Buffer.from('closing-v1:'+row.day+':'+row.revision));
+  decipher.setAuthTag(data.subarray(12,28));
+  return JSON.parse(Buffer.concat([decipher.update(data.subarray(28)),decipher.final()]).toString('utf8'));
+}
+function seal(entry:Entry){
+  const iv=randomBytes(12);
+  const cipher=createCipheriv('aes-256-gcm',requireKey(),iv);
+  cipher.setAAD(Buffer.from('closing-v1:'+entry.day+':'+entry.revision));
+  const data=Buffer.concat([cipher.update(JSON.stringify(entry),'utf8'),cipher.final()]);
+  return Buffer.concat([iv,cipher.getAuthTag(),data]).toString('base64');
+}
 export function readClosing(d:DatabaseSync,day:string):ClosingView {
   const start=Date.parse(day+'T00:00:00+03:00');
   const from=new Date(start).toISOString(),to=new Date(start+86400000).toISOString();
@@ -39,17 +63,16 @@ export function readClosing(d:DatabaseSync,day:string):ClosingView {
   const entries=exists?d.prepare('SELECT * FROM owner_closings WHERE day=? ORDER BY revision DESC').all(day):[];
   const recent=exists?d.prepare(`SELECT c.* FROM owner_closings c WHERE revision=(
     SELECT MAX(revision) FROM owner_closings WHERE day=c.day) ORDER BY day DESC LIMIT 7`).all():[];
-  return {day,pos:rows.length?pos:null,ledger,entries:entries as unknown as Entry[],recent:recent as unknown as Entry[]};
+  return {day,pos:rows.length?pos:null,ledger,entries:(entries as unknown as Parameters<typeof unseal>[0][]).map(unseal),recent:(recent as unknown as Parameters<typeof unseal>[0][]).map(unseal)};
 }
 // Caller holds BEGIN IMMEDIATE. Revisions are append-only and never touch POS.
 export function appendClosing(d:DatabaseSync,day:string,pair:Pair,revision:number){
   const view=readClosing(d,day);
   if((view.entries[0]?.revision??0)!==revision)return false;
   d.exec(`CREATE TABLE IF NOT EXISTS owner_closings(
-    day TEXT NOT NULL, revision INTEGER NOT NULL, stamp TEXT NOT NULL,
-    cash INTEGER NOT NULL CHECK(cash>=0), card INTEGER NOT NULL CHECK(card>=0),
-    sourceCash INTEGER, sourceCard INTEGER, PRIMARY KEY(day,revision))`);
-  d.prepare('INSERT INTO owner_closings(day,revision,stamp,cash,card,sourceCash,sourceCard) VALUES(?,?,?,?,?,?,?)')
-    .run(day,revision+1,new Date().toISOString(),pair.cash,pair.card,view.pos?.cash??null,view.pos?.card??null);
+    day TEXT NOT NULL, revision INTEGER NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY(day,revision))`);
+  const sealed=seal({day,revision:revision+1,stamp:new Date().toISOString(),cash:pair.cash,card:pair.card,
+    sourceCash:view.pos?.cash??null,sourceCard:view.pos?.card??null});
+  d.prepare('INSERT INTO owner_closings(day,revision,sealed) VALUES(?,?,?)').run(day,revision+1,sealed);
   return true;
 }

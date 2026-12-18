@@ -1,3 +1,4 @@
+import {localKey} from './closing-key.ts';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
 
@@ -26,7 +27,7 @@ export function configuredKey(){
   return hex && /^[a-f0-9]{64}$/i.test(hex)?Buffer.from(hex,'hex'):null;
 }
 function requireKey(){
-  const key=configuredKey();
+  const key=process.env.NATURA_CLOSING_KEY?configuredKey():localKey(process.env.DATA_DIR||'data');
   if(!key)throw Error('Kapanış anahtarı eksik.');
   return key;
 }

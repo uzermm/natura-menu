@@ -74,3 +74,45 @@ test('closing amounts are sealed and unavailable without the correct server key'
    assert.throws(()=>readClosing(d,day));
  }finally{process.env.NATURA_CLOSING_KEY=key;d.close();}
 });
+
+import {mkdtempSync,rmSync,statSync,unlinkSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {activate,localKey,grant,reader} from '../src/lib/closing-key.ts';
+test('activation uses a private key file and cannot replace a missing key after a closing',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'owner-'));
+ const d=fixture();
+ const key=process.env.NATURA_CLOSING_KEY!,prior=process.env.DATA_DIR;
+ try{
+   delete process.env.NATURA_CLOSING_KEY;
+   process.env.DATA_DIR=dir;
+   activate(d,dir);
+   assert.equal(localKey(dir)?.length,32);
+   assert.equal(statSync(join(dir,'.natura-closing.key')).mode&0o777,0o600);
+   assert.throws(()=>activate(d,dir));
+   appendClosing(d,day,{cash:700,card:500},0);
+   assert.equal(readClosing(d,day).entries[0].cash,700);
+   unlinkSync(join(dir,'.natura-closing.key'));
+   assert.throws(()=>activate(d,dir));
+   assert.throws(()=>readClosing(d,day));
+ }finally{
+   process.env.NATURA_CLOSING_KEY=key;
+   if(prior===undefined)delete process.env.DATA_DIR;else process.env.DATA_DIR=prior;
+   d.close();rmSync(dir,{recursive:true,force:true});
+ }
+});
+test('explicit single reader grant, revocation, password change and role restriction',()=>{
+ const d=fixture();
+ d.exec(`CREATE TABLE employees(id TEXT,username TEXT,role TEXT,password_hash TEXT,is_active INTEGER);
+ INSERT INTO employees VALUES ('1','staff','cashier','a',1),('2','manager','ai_manager','b',1),('3','inactive','ai_manager','c',0)`);
+ assert.equal(reader(d),null);
+ assert.ok(!grant(d,'staff'));
+ assert.ok(!grant(d,'inactive'));
+ assert.ok(grant(d,'manager'));
+ assert.equal(reader(d)?.id,'2');
+ d.exec("UPDATE employees SET password_hash='changed' WHERE id='2'");
+ assert.equal(reader(d),null);
+ grant(d,'manager');grant(d,'');
+ assert.equal(reader(d),null);
+ d.close();
+});

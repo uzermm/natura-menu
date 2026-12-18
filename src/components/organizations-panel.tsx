@@ -12,7 +12,7 @@ import {organizationTotals,type Organization,type OrganizationRecord} from '@/li
 import type {Category} from '@/lib/types';
 
 const states={draft:'Taslak',offered:'Teklif Verildi',confirmed:'Kesinleşti',completed:'Tamamlandı',cancelled:'İptal'};
-const kinds=['Doğum Günü','Toplu Yemek','Gün','Workshop','Diğer'];
+const kinds=['Doğum Günü','Toplu Yemek','Gün','Workshop','Çocuk Etkinliği','Canlı Müzik','Kadınlar Matinesi','Gençlik Etkinliği','Diğer'];
 const colors={draft:'bg-slate-100 text-slate-600',offered:'bg-amber-100 text-amber-800',confirmed:'bg-emerald-100 text-emerald-800',completed:'bg-blue-100 text-blue-800',cancelled:'bg-red-50 text-red-700'};
 const money=(n:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(n/100);
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

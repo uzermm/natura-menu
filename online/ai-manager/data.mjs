@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {allocate} from '../ai-bridge/export.mjs';
+import {allocate} from './allocate.mjs';
 import {orderTotals} from '../portal/public/product-pricing.js';
 
 const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'});

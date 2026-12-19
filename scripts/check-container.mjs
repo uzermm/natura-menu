@@ -26,10 +26,8 @@ try {
  const menu=await request('/');assert.equal(menu.status,200);assert.doesNotMatch(menu.data,/WhatsApp|Sepetim|Siparişini oluştur|sepete ekle/);
  assert.equal((await request('/api/order',{lines:[]})).status,404);
  assert.equal((await request('/api/admin/state')).status,401);
- assert.equal((await request('/api/admin/ai-bridge')).status,401);
  const login=await request('/api/auth/login',{username:'beyoglumutfagi@gmail.com',password});assert.equal(login.status,200);cookie=login.headers.getSetCookie().find(c=>c.startsWith('natura_session=')).split(';')[0];
  const state=(await request('/api/admin/state')).data;
- const bridge=await request('/api/admin/ai-bridge');assert.equal(bridge.status,200);assert.equal(bridge.data.enabled,false);assert.equal(bridge.data.commands_enabled,false);
  // Exercise the native report worker from the actual standalone Docker image.
  const ownerCookie=cookie,aiPassword=randomBytes(18).toString('base64url');
  assert.equal((await request('/api/admin/users',{name:'AI Smoke',username:'ci.ai.manager',role:'ai_manager',is_active:true,password:aiPassword})).status,200);

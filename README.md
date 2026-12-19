@@ -28,7 +28,7 @@ Natura Bistro için mobil öncelikli dijital menü ve tek yöneticili işletme p
 
 **[Adım adım Türkçe Dokploy kurulumu →](docs/DOKPLOY.md)**
 
-Alan adı: `natura.beyoglumutfagi.com` · Yönetim: `/admin`.
+[Müşteri menüsü](https://natura.beyoglumutfagi.com) · [Yönetim paneli](https://mutfak.beyoglumutfagi.com/login) · [Google Takvim](docs/google-calendar.md)
 
 ## Önizleme
 

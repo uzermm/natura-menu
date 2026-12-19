@@ -1,3 +1,4 @@
+import 'google-auth-library'; // Include the calendar worker's auth dependency in Next standalone builds.
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {db,dataDir} from '@/lib/db';

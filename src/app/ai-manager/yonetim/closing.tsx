@@ -8,7 +8,7 @@ const label=(s:string)=>s.split('-').reverse().join('.');
 const input=(n?:number)=>n==null?'':(n/100).toFixed(2).replace('.',',');
 const fmt=(n:number|null)=>n===null?'—':money(n);
 const link=(day:string)=>'/ai-manager/yonetim?day='+day;
-export function Closing({view,today,owner}:{view:ClosingView;today:string;owner:boolean}){
+export function Closing({view,today,owner,onDay}:{onDay?:(day:string)=>void;view:ClosingView;today:string;owner:boolean}){
   const {day,pos,ledger,entries,recent}=view;
   const last=entries[0];
   const [cash,setCash]=useState(input(last?.cash));
@@ -30,15 +30,15 @@ export function Closing({view,today,owner}:{view:ClosingView;today:string;owner:
       const r=await fetch('/api/ai-manager/closing',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({day,cash,card,revision:last?.revision??0})});
       if(!r.ok){setError((await r.json()).error||'Kaydedilemedi.');setBusy(false);return;}
-      window.location.replace(link(day));
+      if(onDay)onDay(day);else window.location.replace(link(day));
     }catch{setError('Kayıt doğrulanamadı. Tekrar denemeden önce sayfayı yenileyin.');setBusy(false);}
   }
-  return <main className="closebook">
-    <a href="/ai-manager">← AI Manager</a>
+  return <div className="closebook">
+    {!onDay&&<a href="/ai-manager">← AI Manager</a>}
     <header><h1>Yönetim Merkezi</h1><span>{owner?'İşletme sahibi':'Salt okunur'}</span></header>
     <div className="cb-grid"><section>
       <h2>Kafe günlük kapanışı</h2>
-      <form method="get" className="cb-date"><label>Gün <input name="day" type="date" value={selected} onChange={e=>setSelected(e.target.value)} required max={today}/></label><button disabled={busy}>Aç</button></form>
+      <form onSubmit={onDay?event=>{event.preventDefault();onDay(selected);}:undefined} method="get" className="cb-date"><label>Gün <input name="day" type="date" value={selected} onChange={e=>setSelected(e.target.value)} required max={today}/></label><button disabled={busy}>Aç</button></form>
       <p>{selected!==day?'Seçilen günü açmak için Aç düğmesine basın. Görüntülenen gün ':' '}{label(day)} · {last?'Kaydedildi · Sürüm '+last.revision:'Henüz kaydedilmedi'}</p>
       <p>İstanbul saatiyle 00.00–24.00 arasındaki iade sonrası tahsilatları gir. Cari tahsilatı dahil et. Açılış parası, kasa giriş çıkışı, yemek kartı ve online platform ödemelerini ekleme.</p>
       <form onSubmit={save}>
@@ -68,11 +68,11 @@ export function Closing({view,today,owner}:{view:ClosingView;today:string;owner:
     </section></div>
     <section><h2>Son 7 kayıtlı gün</h2>
       {!recent.length&&<p>İlk kapanış kaydedildiğinde burada görünecek.</p>}
-      {recent.map(r=><a className="cb-row" key={r.day} href={link(r.day)}><span>{label(r.day)}</span><strong>{money(r.cash+r.card)}</strong>
+      {recent.map(r=><a className="cb-row" key={r.day} href={link(r.day)} onClick={onDay?e=>{e.preventDefault();onDay(r.day);window.scrollTo(0,0);}:undefined}><span>{label(r.day)}</span><strong>{money(r.cash+r.card)}</strong>
         <span>Kayıt anındaki fark {fmt(r.sourceCash===null||r.sourceCard===null?null:r.cash+r.card-r.sourceCash-r.sourceCard)}</span></a>)}
     </section>
     {last&&<section><h2>{label(day)} · Kayıt geçmişi</h2>{entries.map(r=><div className="cb-row" key={r.revision}>
       <span>#{r.revision} · {new Date(r.stamp).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</span>
       <span>Nakit {money(r.cash)}</span><span>Kart {money(r.card)}</span></div>)}</section>}
-  </main>;
+  </div>;
 }

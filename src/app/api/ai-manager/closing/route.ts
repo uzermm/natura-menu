@@ -1,8 +1,20 @@
-import {activate,grant} from '@/lib/closing-key';
+import {activate,grant,reader} from '@/lib/closing-key';
 import {db,dataDir,transaction} from '@/lib/db';
 import {errorResponse,HttpError,jsonBody,noStore,requireOrigin} from '@/lib/api';
 import {closingAccess} from '@/lib/closing-access';
-import {appendClosing,cents,validDay} from '@/lib/daily-close';
+import {appendClosing,cents,validDay,readClosing,todayTR} from '@/lib/daily-close';
+
+export async function GET(req:Request){
+  const headers={'Cache-Control':'private, no-store'};
+  try{
+    const role=await closingAccess();
+    if(role==='setup')return Response.json({setup:true},{headers});
+    if(role!=='owner')return Response.json({error:'Erişim yok.'},{status:403,headers});
+    const today=todayTR(),day=new URL(req.url).searchParams.get('day')??today;
+    if(!validDay(day))return Response.json({error:'Tarihi kontrol edin.'},{status:400,headers});
+    return Response.json({setup:false,today,view:readClosing(db(),day),username:reader(db())?.username},{headers});
+  }catch{return Response.json({error:'Kapanış okunamadı.'},{status:503,headers});}
+}
 
 export async function POST(req:Request){
   try{

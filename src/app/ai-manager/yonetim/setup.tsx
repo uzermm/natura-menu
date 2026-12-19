@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-export function Setup({initial,username}:{initial:boolean;username?:string}){
+export function Setup({initial,username,onSaved}:{onSaved?:()=>void;initial:boolean;username?:string}){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [value,setValue]=useState('');
@@ -8,7 +8,7 @@ export function Setup({initial,username}:{initial:boolean;username?:string}){
    setBusy(true);
    try{
      const res=await fetch('/api/ai-manager/closing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,username:value.trim()})});
-     if(res.ok){window.location.reload();return;}
+     if(res.ok){if(onSaved)onSaved();else window.location.reload();return;}
      setError((await res.json()).error||'İşlem yapılamadı.');
    }catch{setError('İşlem doğrulanamadı. Sayfayı yenileyin.');}
    setBusy(false);

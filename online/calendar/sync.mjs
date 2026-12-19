@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -82,7 +82,7 @@ export async function sync(rows, request, now=Date.now()) {
 }
 
 async function client(env) {
-  const id=env.NATURA_CALENDAR_ID;
+  const id=env.NATURA_CALENDAR_ID?.trim();
   if(!id?.endsWith('@group.calendar.google.com')) throw Error('CALENDAR_ID');
   const key=JSON.parse(await readFile(env.NATURA_CALENDAR_KEY_FILE,'utf8'));
   if(key.type!=='service_account'||!key.client_email?.endsWith('.gserviceaccount.com')||!key.private_key)
@@ -97,13 +97,23 @@ async function client(env) {
 }
 
 export function startCalendar(env=process.env) {
+  const statusFile=join(env.DATA_DIR||'/app/data','.google-calendar-status.json');
+  async function record(state){
+    try{
+      await writeFile(statusFile+'.tmp',JSON.stringify({state,at:new Date().toISOString()}),{mode:0o600});
+      await rename(statusFile+'.tmp',statusFile);
+    }catch{console.warn('Natura Calendar: durum kaydedilemedi');}
+  }
   let request;
   async function run() {
     try {
       request??=await client(env);
       const rows=bookings(join(env.DATA_DIR||'/app/data','natura.sqlite'));
-      console.info('Natura Calendar',await sync(rows,request));
+      const counts=await sync(rows,request);
+      console.info('Natura Calendar',counts);
+      await record(counts.failed?'partial':'ok');
     } catch(error) {
+      await record('error');
       request=undefined;
       console.warn('Natura Calendar: aktarım bekliyor',error.response?.status??'config/db/network');
     } finally { setTimeout(run,300000).unref(); }

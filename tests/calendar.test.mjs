@@ -62,3 +62,22 @@ test('pagination and recovery after a timeout',async()=>{
   assert.equal((await run([row],api)).created,1);
   assert.equal(ids[0],ids[1]);
 });
+
+test('only matching private markers are eligible for deletion',async()=>{
+  const calls=[];
+  await run([{...row,status:'cancelled'}],async(method)=>{
+    calls.push(method);
+    return {items:[{id:'manual',extendedProperties:{private:{source:'other',booking:row.id}}}]};
+  });
+  assert.deepEqual(calls,['GET']);
+});
+test('changing date and time keeps the remote event and uses its etag',async()=>{
+ const event={...payload(row),id:'original',etag:'rev1'};
+ const calls=[];
+ const result=await run([{...row,date:'2027-01-03',version:3}],async(method,path,body,etag)=>{
+   if(method==='GET')return {items:[event]};
+   calls.push([method,path,body.start.dateTime,etag]);
+ });
+ assert.equal(result.updated,1);
+ assert.deepEqual(calls,[['PATCH','/original?sendUpdates=none','2027-01-03T12:00:00+03:00','rev1']]);
+});

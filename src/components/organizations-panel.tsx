@@ -27,8 +27,8 @@ export function OrganizationsPanel({categories,isAdmin,onOpenTicket}:{categories
    let active=true;
    async function check(){
      try{
-       const labels={off:'Kurulum bekliyor',pending:'İlk aktarım bekleniyor',ok:'Aktarım başarılı',partial:'Bazı kayıtlar aktarılamadı',error:'Bağlantıyı kontrol edin',stale:'Aktarım gecikti'};
-       const r=await api<{state:keyof typeof labels;at?:string}>('/api/organizations?calendarStatus=1');
+       const labels={...{"keyMissing":"Anahtar dosyası bulunamadı","keyAccess":"Anahtar dosyası okunamıyor","keyInvalid":"Hizmet hesabı anahtarını kontrol edin","calendarId":"Takvim kimliğini kontrol edin","permission":"Takvim iznini ve API ayarlarını kontrol edin","notFound":"Takvim kimliğini ve paylaşımı kontrol edin","credentials":"Google kimlik doğrulaması başarısız","database":"Organizasyon verisi okunamadı"},off:'Kurulum bekliyor',pending:'İlk aktarım bekleniyor',ok:'Aktarım başarılı',partial:'Bazı kayıtlar aktarılamadı',error:'Bağlantıyı kontrol edin',stale:'Aktarım gecikti'};
+       const r=await api<{state:keyof typeof labels;at?:string}>('/api/organizations?calendarStatus=1',undefined,'GET');
        if(active)setCalendar(labels[r.state]+(r.at?' · '+new Date(r.at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):''));
      }catch{if(active)setCalendar('Durum alınamadı');}
    }

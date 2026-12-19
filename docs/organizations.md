@@ -2,7 +2,7 @@
 
 ## Kullanım
 
-- Yönetici ve kasiyer menüsünde Organizasyonlar bulunur. Masalar ana ekranı en yakın üç teklif / kesinleşmiş rezervasyonu özetler.
+- Yönetici ve kasiyer menüsünde Organizasyonlar bulunur. Masalar ana ekranı en yakın üç teklif / kesinleşmiş rezervasyonu özetler. Telefon ve mali ayrıntılar Masalar önizlemesine gönderilmez.
 - Aylık takvim sağdadır; mobilde listenin üzerine gelir. Güne basınca o günün kayıtları listelenir. Bugün düğmesi içinde bulunulan güne döner.
 - Müşteri adı, telefon, etkinlik türü, tarih/saat ve çocuk/yetişkin sayıları girilir. Başlık / organizasyon adı, müşterinin getirecekleri, fiyat şablonları, durum seçimi, ekstra tüketim ve indirim alanları formdan kaldırılmıştır. Yönetici kayıtları otomatik kesinleşir; kasiyer teklif oluşturur. Yönetici bir teklifi kaydederek kesinleştirir. Serbest bilgiler Organizasyon Notları alanına yazılabilir.
 - Servis ücreti, menüden seçilen ürün/varyantlar veya özel paket/hizmet kalemleri teklifi oluşturur. Kişi sayısı ile paket adedi ayrı alanlardır.

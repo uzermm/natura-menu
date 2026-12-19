@@ -96,6 +96,19 @@ async function client(env) {
   })).data;
 }
 
+export function calendarFailure(error){
+  const status=error?.response?.status;
+  if(status===401||error?.response?.data?.error==='invalid_grant')return 'credentials';
+  if(status===403)return 'permission';
+  if(status===404)return 'notFound';
+  if(error?.message==='CALENDAR_ID')return 'calendarId';
+  if(error?.message==='CALENDAR_KEY'||error instanceof SyntaxError)return 'keyInvalid';
+  if(error?.code==='ENOENT')return 'keyMissing';
+  if(error?.code==='EACCES')return 'keyAccess';
+  if(error?.code?.startsWith?.('ERR_SQLITE'))return 'database';
+  return 'error';
+}
+
 export function startCalendar(env=process.env) {
   const statusFile=join(env.DATA_DIR||'/app/data','.google-calendar-status.json');
   async function record(state){
@@ -113,7 +126,7 @@ export function startCalendar(env=process.env) {
       console.info('Natura Calendar',counts);
       await record(counts.failed?'partial':'ok');
     } catch(error) {
-      await record('error');
+      await record(calendarFailure(error));
       request=undefined;
       console.warn('Natura Calendar: aktarım bekliyor',error.response?.status??'config/db/network');
     } finally { setTimeout(run,300000).unref(); }

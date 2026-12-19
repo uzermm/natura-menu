@@ -14,7 +14,7 @@ export async function GET(req:Request){try{await requireCashier(req);const p=new
   if(process.env.NATURA_CALENDAR_ENABLED!=='1')return Response.json({state:'off'},{headers:noStore});
   try{
     const {state,at}=JSON.parse(await readFile(join(dataDir,'.google-calendar-status.json'),'utf8'));
-    if(!['ok','partial','error'].includes(state)||!Number.isFinite(Date.parse(at)))throw Error();
+    if(!["ok","partial","error","keyMissing","keyAccess","keyInvalid","calendarId","permission","notFound","credentials","database"].includes(state)||!Number.isFinite(Date.parse(at)))throw Error();
     return Response.json({state:Date.now()-Date.parse(at)>660000?'stale':state,at},{headers:noStore});
   }catch{return Response.json({state:'pending'},{headers:noStore});}
 }if(p.has('id'))return Response.json(organizationFinance(db(),z.string().uuid().parse(p.get('id'))),{headers:noStore});const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(p.get('upcoming')==='1')return Response.json({events:upcomingOrganizations(db(),day)},{headers:noStore});const month=p.get('month')||day.slice(0,7);if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new HttpError(400,'Geçerli ay seçin.');const rows=listOrganizations(db(),month+'-01',month+'-31');return Response.json({events:rows.slice(0,1000),truncated:rows.length>1000},{headers:noStore});}catch(e){return errorResponse(e instanceof OrganizationError?new HttpError(e.status,e.message):e);}}

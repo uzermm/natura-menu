@@ -17,6 +17,11 @@ export function AdminSidebar({canCloseDay,links,active,operator,onNavigate,onLog
    return <Fragment key={link.id}>{index>0&&area(links[index-1].id)!==area(link.id)&&<span role="separator" className="kitchen-nav-divider"/>}<button data-area={area(link.id)} type="button" title={link.label} aria-label={link.id==='organizations'?link.label:undefined} aria-current={active===link.id?'page':undefined} onClick={()=>onNavigate(link.id)}>{link.id==='onlineOrders'?<img className="kitchen-courier-icon" src="/icons/online-courier.png" width={30} height={30} alt=""/>:<link.icon size={21} aria-hidden="true"/>}<span>{link.id==='organizations'?<>Organizas<wbr/>yonlar</>:link.label}</span>{count>0&&<b className="kitchen-nav-count">{count}</b>}</button></Fragment>;
   })}</nav>
   <div className="kitchen-sidebar-bottom">
+   {canCloseDay&&operator.role==='admin'&&(
+    <a href="/ai-manager" target="_blank" rel="noopener noreferrer" className="kitchen-menu-link" title="AI Manager (yeni sekmede açılır)">
+     <ExternalLink size={17}/><span>AI Manager</span>
+    </a>
+   )}
    {canCloseDay&&<a href="/ai-manager/yonetim" className="kitchen-menu-link"><ExternalLink size={17}/><span>Yönetim Merkezi</span></a>}
    <a href="/menu" target="_blank" rel="noreferrer" className="kitchen-menu-link" title="Müşteri menüsünü görüntüle"><ExternalLink size={17}/><span>QR Menü</span></a>
    <button type="button" className="kitchen-logout" aria-label="Çıkış yap" title={operator.name+' · '+operator.username+' · Çıkış yap'} disabled={busy} onClick={onLogout}><LogOut size={17}/><span>Çıkış</span></button>

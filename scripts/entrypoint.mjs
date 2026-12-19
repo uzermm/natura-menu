@@ -14,4 +14,8 @@ if(process.env.REQUIRE_EXISTING_DATA==='1'){const {prepareAiManagerUpgrade}=awai
 await import('../online/runtime.mjs');
 // Bridge is opt-in and cannot prevent POS startup.
 if(process.env.AI_BRIDGE_ENABLED==='1')try{const {startBridge}=await import('../online/ai-bridge/runtime.mjs');startBridge();}catch{console.warn('AI Bridge başlatılamadı; POS çalışmaya devam ediyor.');}
+if(process.env.NATURA_CALENDAR_ENABLED==='1')try{
+  const {startCalendar}=await import('../online/calendar/sync.mjs');
+  startCalendar();
+}catch{console.warn('Takvim başlatılamadı. POS çalışmaya devam ediyor.');}
 await import('../server.js');

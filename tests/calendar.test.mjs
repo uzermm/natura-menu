@@ -81,3 +81,21 @@ test('changing date and time keeps the remote event and uses its etag',async()=>
  assert.equal(result.updated,1);
  assert.deepEqual(calls,[['PATCH','/original?sendUpdates=none','2027-01-03T12:00:00+03:00','rev1']]);
 });
+
+test('shared calendar permissions apply once to private imports without resetting reminders',async()=>{
+  assert.equal(payload(row).visibility,'default');
+  let current={...payload(row),id:'original',etag:'v1',visibility:'private'};
+  let writes=0;
+  const api=async(method,path,data)=>{
+    if(method==='GET')return {items:[current]};
+    assert.equal(method,'PATCH');
+    assert.equal(data.visibility,'default');
+    assert.ok(!('reminders' in data));
+    assert.ok(!JSON.stringify(data).includes('SECRET'));
+    writes++;
+    delete current.visibility;
+  };
+  assert.equal((await run([row],api)).updated,1);
+  assert.equal((await run([row],api)).failed,0);
+  assert.equal(writes,1);
+});

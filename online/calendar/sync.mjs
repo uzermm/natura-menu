@@ -27,7 +27,7 @@ export function payload(row) {
   return {
     summary:'Natura Bistro · '+kind, colorId:colors.get(kind),
     description:'Katılımcı sayısı: '+(row.adults+row.children),
-    start:at(row.start), end:at(row.end), visibility:'private',
+    start:at(row.start), end:at(row.end), visibility:'default',
     reminders:{useDefault:false,overrides:[10080,4320,1440,180].map(minutes=>({method:'popup',minutes}))},
     extendedProperties:{private:{source,booking:row.id}}
   };
@@ -66,7 +66,7 @@ export async function sync(rows, request, now=Date.now()) {
         const id=createHash('sha256').update(source+':'+row.id+':'+row.version).digest('hex');
         await request('POST','?sendUpdates=none',{id,...body});
         counts.created++;
-      } else if(['summary','description','colorId','visibility'].some(k=>body[k]!==old[k]) ||
+      } else if(['summary','description','colorId','visibility'].some(k=>body[k]!== (k==='visibility' ? old[k]??'default' : old[k])) ||
         ['start','end'].some(k=>Date.parse(body[k].dateTime)!==Date.parse(old[k]?.dateTime))) {
         // Preserve the calendar user's own reminder preferences on edits.
         const {reminders,...changes}=body;

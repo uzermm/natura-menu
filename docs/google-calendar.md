@@ -13,3 +13,7 @@ Tek yönlü aktarım varsayılan olarak kapalıdır. NaturApp ana kaynaktır. No
 
 ## Çalışma kontrolü
 Organizasyonlar bölümünde yöneticiler en son deneme durumunu görebilir. Aktarım kapalıysa kurulum bekleniyor yazar. 11 dakikadan eski deneme uyarı verir. Yönetici, adisyon bağlanmamış bir teklif veya kesinleşmiş rezervasyonu onayla iptal edebilir. Ödemeli adisyonlar korunur.
+
+## Ekip erişimi
+
+Takvimin herkese ve alan adına açık olmadığını doğrulayın. Aktarılan etkinlikler takvimin mevcut paylaşım izinlerini izler. Ekip için yalnız etkinlik ayrıntılarını görme izni yeterlidir. Her kullanıcı davet bağlantısını doğru hesapla açıp takvimi görünür yapmalıdır. Aktarım takvim paylaşımı oluşturmaz ve konuk eklemez.

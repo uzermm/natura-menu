@@ -1,4 +1,5 @@
 'use client';
+import {Finance} from './finance';
 import {useState,type FormEvent} from 'react';
 import {money} from '@/lib/types';
 import {cents} from '@/lib/closing-money';
@@ -74,5 +75,6 @@ export function Closing({view,today,owner,onDay}:{onDay?:(day:string)=>void;view
     {last&&<section><h2>{label(day)} · Kayıt geçmişi</h2>{entries.map(r=><div className="cb-row" key={r.revision}>
       <span>#{r.revision} · {new Date(r.stamp).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</span>
       <span>Nakit {money(r.cash)}</span><span>Kart {money(r.card)}</span></div>)}</section>}
+    <Finance owner={owner} day={day} today={today}/>
   </div>;
 }

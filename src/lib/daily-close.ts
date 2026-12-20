@@ -22,7 +22,7 @@ export function configuredKey(){
   const hex=process.env.NATURA_CLOSING_KEY;
   return hex && /^[a-f0-9]{64}$/i.test(hex)?Buffer.from(hex,'hex'):null;
 }
-function requireKey(){
+export function requireKey(){
   const key=process.env.NATURA_CLOSING_KEY?configuredKey():localKey(process.env.DATA_DIR||'data');
   if(!key)throw Error('Kapanış anahtarı eksik.');
   return key;

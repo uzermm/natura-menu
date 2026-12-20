@@ -15,7 +15,7 @@ export function localKey(dir:string){
   }
 }
 export function activate(d:DatabaseSync,dir:string){
-  if(d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_closings'").get())
+  if(d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('owner_closings','owner_debts')").get())
     throw Error('Mevcut kapanışların anahtarı geri yüklenmeli.');
   writeFileSync(file(dir),randomBytes(32),{flag:'wx',mode:0o600});
 }

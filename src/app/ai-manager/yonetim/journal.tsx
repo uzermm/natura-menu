@@ -31,7 +31,7 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
         </div>
       </div>;
     })}
-    <p>Yalnız kayıtlı gün · {book.entries.filter(e=>e.day.startsWith(prefix)&&e.open).length} açıklar ve ödemeler. Online banka girişleri tahsilata dahildir. Kartların banka valörü, stok maliyeti ve kasa transferleri bu farka dahil değildir. Kâr veya banka bakiyesi olarak kullanmayın.</p>
+    <p>Açık günler dahil kayıtlı tahsilatlar ve ödemeler. Online banka girişleri tahsilata dahildir. Kartların banka valörü, stok maliyeti ve kasa transferleri bu farka dahil değildir. Kâr veya banka bakiyesi olarak kullanmayın.</p>
     <h3>Borç hedefi · 0 TL</h3>
     {['Devreden','Vadeli'].map((label,i)=>{
       const rows=book.rows.filter(r=>!r.voided&&Boolean(r.day)===Boolean(i));

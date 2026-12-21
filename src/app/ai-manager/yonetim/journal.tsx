@@ -98,7 +98,7 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
     </>}
     {credit&&<p>Firma ve belge numarasıyla kaydedin. Tutar ödendiğinde aşağıdaki borçtan düşün. Peşin giderlere eklemeyin.</p>}
     {owner&&<form key={book.revision+':'+person+':'+kind} onChange={e=>{
-      if(kind!=='Mesai'||(e.target as HTMLInputElement).name==='note'||(e.target as HTMLInputElement).name==='unit'){show('');return;}
+      if(kind!=='Mesai'||e.target.getAttribute('name')==='note'||e.target.getAttribute('name')==='unit'){show('');return;}
       const f=new FormData(e.currentTarget);
       const n=minutes(String(f.get('start')),String(f.get('end')),Number(f.get('pause')));
       const v=cents(String(f.get('amount')));

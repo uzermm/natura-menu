@@ -76,7 +76,7 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
       event={rows:[{day,due,name,amount,paid:0}]};
     }else{
       if(kind==='Mesai'){
-        if(typeof start!=='string'||typeof end!=='string'||!['Saat','Gün'].includes(unit??''))return false;
+        if(typeof start!=='string'||typeof end!=='string'||(unit!=='Saat'&&unit!=='Gün'))return false;
         const card=rateOn(book.lines,name,day);
         if(card&&(card.amount!==amount||card.unit!==unit))return false;
         const pause=Number(input.pause??0),n=minutes(start,end,pause);

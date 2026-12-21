@@ -35,7 +35,7 @@ export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;o
     }catch{setError('Kayıt doğrulanamadı. Tekrar denemeden önce sayfayı yenileyin.');setBusy(false);}
   }
   return <div className="closebook">
-    {!onDay&&<a href="/ai-manager">← AI Manager</a>}
+
     <header><h1>{title}</h1><span>{owner?'İşletme sahibi':'Salt okunur'}</span></header>
     <Finance owner={owner} day={day} today={today}>
     <div className="cb-grid"><section>

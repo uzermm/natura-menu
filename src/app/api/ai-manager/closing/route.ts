@@ -1,3 +1,4 @@
+import {openingFor} from '@/lib/finance-opening';
 import {activate,grant,reader} from '@/lib/closing-key';
 import {db,dataDir,transaction} from '@/lib/db';
 import {errorResponse,HttpError,jsonBody,noStore,requireOrigin} from '@/lib/api';
@@ -38,7 +39,10 @@ export async function POST(req:Request){
       throw new HttpError(400,'Tarih ve tutarları kontrol edin.');
     const cash=cents(data.cash),card=cents(data.card);
     if(cash===null||card===null)throw new HttpError(400,'İki tutarı da girin. Örnek 1.250,50');
-    if(!transaction(()=>appendClosing(db(),data.day,{cash,card},data.revision)))
+    const online=typeof data.online==='string'?cents(data.online):null;
+    const meal=typeof data.meal==='string'?cents(data.meal):null;
+    if(online===null||meal===null)throw new HttpError(400,'Online ve yemek kartını girin. Tahsilat yoksa 0 yazın.');
+    if(!transaction(()=>appendClosing(db(),data.day,{cash,card,online,meal,opening:openingFor(db(),data.day)},data.revision)))
       throw new HttpError(409,'Bu gün başka bir ekranda değişti. Sayfayı yenileyin.');
     return Response.json({saved:true},{headers:noStore});
   }catch(e){return errorResponse(e);}

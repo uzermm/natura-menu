@@ -1,4 +1,4 @@
-import {minutes,type Line} from './finance-flow.ts';
+import {minutes,staffKey,rateOn,earnings,type Line} from './finance-flow.ts';
 import {requireKey,validDay} from './daily-close.ts';
 import {parseRows} from './debt-rows.ts';
 import {cents} from './closing-money.ts';
@@ -48,9 +48,20 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
       if(!r?.day||r.paid||r.voided)return false;
       event={drop:i};
     }else{
-      if(!book.lines[i]||book.lines[i].voided)return false;
+      if(!book.lines[i]||book.lines[i].voided||book.lines[i].kind==='Tarife')return false;
       event={undo:i};
     }
+  }else if(input.action==='rates'){
+    const {day,unit,text}=input;
+    const amount=typeof input.amount==='string'?cents(input.amount):null;
+    if(typeof day!=='string'||!validDay(day)||!amount||typeof text!=='string'||(unit!=='Gün'&&unit!=='Saat'))return false;
+    const names=text.split(',').map(n=>n.trim().replace(/\s+/g,' '));
+    if(names.length>50||names.some(n=>!n||n.length>120)||new Set(names.map(staffKey)).size!==names.length)return false;
+    for(const name of names){
+      const line={day,unit,amount,name,method:'',kind:'Tarife'};
+      append(d,++book.revision,{line});
+    }
+    return true;
   }else if(input.action==='line'){
     const {day,kind,start,end,unit,due}=input;
     const name=typeof input.note==='string'?input.note.trim():'';
@@ -66,10 +77,12 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
     }else{
       if(kind==='Mesai'){
         if(typeof start!=='string'||typeof end!=='string'||!['Saat','Gün'].includes(unit??''))return false;
+        const card=rateOn(book.lines,name,day);
+        if(card&&(card.amount!==amount||card.unit!==unit))return false;
         const pause=Number(input.pause??0),n=minutes(start,end,pause);
-        if(!n||book.lines.some(r=>!r.voided&&r.kind===kind&&r.name.toLocaleLowerCase('tr')===name.toLocaleLowerCase('tr')&&r.day===day&&
+        if(!n||book.lines.some(r=>!r.voided&&r.kind===kind&&staffKey(r.name)===staffKey(name)&&r.day===day&&
           (unit==='Gün'||r.unit==='Gün'||(start<r.end!&&end>r.start!))))return false;
-        Object.assign(line,{start,end,pause,unit,rate:amount,amount:unit==='Gün'?amount:Math.round(amount*n/60)});
+        Object.assign(line,{start,end,pause,unit,rate:amount,amount:earnings(unit,amount,n)});
       }else if(kind==='Sayım'){
         if(book.lines.some(r=>r.kind===kind&&!r.voided&&r.day===day))return false;
       }else if(['Avans','Ücret'].includes(kind)){if(!methodOK)return false;}
@@ -104,7 +117,10 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
       event={index,amount,day,method:input.method};
     }
   }else return false;
-  const id=book.revision+1,iv=randomBytes(12);
+  return append(d,book.revision+1,event);
+}
+function append(d:DatabaseSync,id:number,event:object){
+  const iv=randomBytes(12);
   const enc=createCipheriv('aes-256-gcm',requireKey(),iv);
   enc.setAAD(Buffer.from('debts-v1:'+id));
   const data=Buffer.concat([enc.update(JSON.stringify(event)),enc.final()]);

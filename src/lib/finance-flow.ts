@@ -26,3 +26,18 @@ export function flow(book:Book,entries:Entry[],prefix:string){
     drawer:c?c.cash+moves-cashOut:null,
     count:events.find(r=>r.kind==='Sayım')?.amount};
 }
+
+export function staffKey(name:string){
+  return name.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
+}
+export function rateOn(lines:Line[],name:string,day:string){
+  const key=staffKey(name);
+  let found:Line|undefined;
+  for(const l of lines){
+    if(!l.voided&&l.kind==='Tarife'&&staffKey(l.name)===key&&l.day<=day&&(!found||found.day<=l.day))found=l;
+  }
+  return found;
+}
+export function earnings(unit:string,rate:number,n:number){
+  return n>0?(unit==='Gün'?rate:Math.round(rate*n/60)):0;
+}

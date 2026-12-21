@@ -2,7 +2,8 @@
 import {useState} from 'react';
 import type {Book} from '@/lib/debts';
 import type {Entry} from '@/lib/daily-close';
-import {flow,minutes} from '@/lib/finance-flow';
+import {cents} from '@/lib/closing-money';
+import {flow,minutes,rateOn,staffKey,earnings} from '@/lib/finance-flow';
 import {money} from '@/lib/types';
 export type Ledger=Book & {opening:number;entries:Entry[]};
 export function Method(){
@@ -15,9 +16,18 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
   const credit=mode==='Vadeli alışlar';
   const options=staff?['Mesai','Ücret','Avans']:credit?['Vadeli']:['Sayım','Giriş','Çıkış'];
   const [kind,setKind]=useState(options[0]);
-  const [unit,setUnit]=useState('Saat');
+  const [manual,setUnit]=useState('Saat');
+  const [person,choose]=useState('');
+  const [estimate,setEstimate]=useState({revision:0,value:''});
+  const show=(value:string)=>setEstimate({revision:book.revision,value});
+  const preview=estimate.revision===book.revision?estimate.value:'';
+  const card=rateOn(book.lines,person,day);
+  const unit=card?.unit??manual;
+  const decimal=(amount:number)=>(amount/100).toFixed(2).replace('.',',');
   const staffLines=book.lines.filter(l=>!l.voided&&['Mesai','Ücret','Avans'].includes(l.kind));
-  const names=Array.from(new Set(staffLines.map(l=>l.name)));
+  const profiles=book.lines.filter(l=>!l.voided&&l.kind==='Tarife');
+  const names=Array.from(new Map([...staffLines,...profiles].map(l=>[staffKey(l.name),l.name])).values());
+  const balance=staffLines.reduce((sum,l)=>staffKey(l.name)===staffKey(person)&&l.day<=day?sum+(l.kind==='Mesai'?l.amount:-l.amount):sum,0);
   if(mode==='Özet')return <>
     {[day,day.slice(0,7)].map(prefix=>{
       const s=flow(book,book.entries,prefix);
@@ -56,37 +66,69 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
       {daily.unknown&&<p role="alert">Ödeme şekli bilinmeyen borç ödemesi var.</p>}
     </>}
     {staff&&<>
-      <p>Mesai hakediş oluşturur. Ücret ve avans ödemeleri giderlere bir kez yansır. Giderler ekranından tekrar girmeyin. Personel adını her seferinde aynı yazın.</p>
+      <p>Mesai hakediş oluşturur. Ücret ve avans ödemeleri giderlere bir kez yansır. Giderler ekranından tekrar girmeyin. İzin gününde mesai girmeyin.</p>
+      {owner&&<details key={'rates'+book.revision} open={!profiles.length}>
+        <summary>Personel ekle veya ücret güncelle</summary>
+        <form onSubmit={e=>{
+          e.preventDefault();
+          const data=Object.fromEntries(new FormData(e.currentTarget));
+          if(confirm(day+' itibarıyla '+data.text+' · '+data.unit+' başına '+data.amount+' TL kaydedilsin mi? Kayıtlı mesailer değişmez.'))
+            load({action:'rates',day,...data});
+        }}>
+          <p>Başlangıç tarihi {day}. Aynı ücreti alan isimleri virgülle ayırın. Değişiklik için aynı adı kullanın. Aynı tarih için son tarife geçerlidir.</p>
+          <div className="cb-fields">
+            <label>Personel adları<input name="text" required list="fin-staff" placeholder="Ad, Ad, Ad"/></label>
+            <label>Birim<select name="unit"><option>Saat</option><option>Gün</option></select></label>
+            <label>Birim ücret (TL)<input name="amount" inputMode="decimal" required/></label>
+          </div>
+          <button className="cb-save">Tarifeyi kaydet</button>
+        </form>
+      </details>}
       {names.map(name=>{
-        const rows=staffLines.filter(l=>l.name===name);
+        const rows=staffLines.filter(l=>staffKey(l.name)===staffKey(name));
+        const rate=rateOn(profiles,name,day);
         const earned=rows.reduce((a,l)=>a+(l.kind==='Mesai'?l.amount:0),0);
         const paid=rows.reduce((a,l)=>a+(l.kind==='Mesai'?0:l.amount),0);
         const mins=rows.reduce((a,l)=>a+(l.kind==='Mesai'&&l.day.startsWith(day.slice(0,7))?minutes(l.start!,l.end!,l.pause!):0),0);
-        return <details key={name}><summary>{name} · Ay {(mins/60).toFixed(2)} saat · {earned>=paid?'Kalan':'Fazla ödeme'} {money(Math.abs(earned-paid))}</summary>
+        return <details key={name}><summary>{name} · {rate?money(rate.amount)+"/"+rate.unit:"Tarife yok"} · Ay {(mins/60).toFixed(2)} saat · {earned>=paid?'Kalan':'Fazla ödeme'} {money(Math.abs(earned-paid))}</summary>
           <p>Tüm dönem · Hakediş {money(earned)} · Ödeme {money(paid)}</p>
+          {profiles.filter(l=>staffKey(l.name)===staffKey(name)).slice().reverse().map((l,i)=><p key={'r'+i}>{l.day} · Tarife · {money(l.amount)}/{l.unit}</p>)}
           {rows.slice().reverse().map((l,i)=><p key={i}>{l.day} · {l.kind} {l.start} {l.end} {l.method} · {money(l.amount)}</p>)}</details>;
       })}
     </>}
     {credit&&<p>Firma ve belge numarasıyla kaydedin. Tutar ödendiğinde aşağıdaki borçtan düşün. Peşin giderlere eklemeyin.</p>}
-    {owner&&<form key={book.revision} onSubmit={e=>{
+    {owner&&<form key={book.revision+':'+person+':'+kind} onChange={e=>{
+      if(kind!=='Mesai'||(e.target as HTMLInputElement).name==='note'||(e.target as HTMLInputElement).name==='unit'){show('');return;}
+      const f=new FormData(e.currentTarget);
+      const n=minutes(String(f.get('start')),String(f.get('end')),Number(f.get('pause')));
+      const v=cents(String(f.get('amount')));
+      show(n&&v?n+' dk · Hakediş '+money(earnings(String(f.get('unit')),v,n)):'');
+    }} onSubmit={e=>{
       e.preventDefault();
       const data=Object.fromEntries(new FormData(e.currentTarget));
-      if(confirm(day+' · '+kind+' · '+(data.note||'')+' · '+data.amount+' TL'+(kind==='Mesai'?' birim ücret':'')+' kaydedilsin mi?'))load({action:'line',kind,day,...data});
+      if(kind==='Mesai'&&!minutes(String(data.start),String(data.end),Number(data.pause))){
+        alert('Çıkış girişten sonra olmalı ve mola çalışma süresinden kısa olmalı.');return;
+      }
+      if(confirm(day+' · '+kind+' · '+(data.note||'')+' · '+data.amount+' TL'+(kind==='Mesai'?' birim ücret · '+preview:'')+' kaydedilsin mi?'))load({action:'line',kind,day,...data});
     }}>
       <div className="cb-fields">
-        {!credit&&<label>İşlem<select value={kind} onChange={e=>setKind(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select></label>}
-        {kind!=='Sayım'&&<label>{staff?'Personel':credit?'Firma ve belge no':'Açıklama'}<input name="note" required maxLength={120} list={staff?'fin-staff':undefined}/></label>}
+        {!credit&&<label>İşlem<select value={kind} onChange={e=>{setKind(e.target.value);show('')}}>{options.map(o=><option key={o}>{o}</option>)}</select></label>}
+        {staff?<label>Personel<select required name="note" value={person} onChange={e=>{choose(e.target.value);show('')}}>
+          <option value="">Seçin</option>{names.map(n=><option key={n}>{n}</option>)}
+        </select></label>:kind!=='Sayım'&&<label>{credit?'Firma ve belge no':'Açıklama'}<input name="note" required maxLength={120}/></label>}
         <datalist id="fin-staff">{names.map(n=><option key={n} value={n}/>)}</datalist>
         {credit&&<label>Vade<input type="date" min={day} name="due" required/></label>}
         {kind==='Mesai'&&<>
           <label>Giriş<input name="start" type="time" required/></label>
           <label>Çıkış<input name="end" type="time" required/></label>
           <label>Mola (dk)<input name="pause" type="number" defaultValue="0" min="0" required/></label>
-          <label>Ücret tipi<select name="unit" value={unit} onChange={e=>setUnit(e.target.value)}><option>Saat</option><option>Gün</option></select></label>
+          {card?<label>Ücret tipi<input readOnly name="unit" value={unit}/></label>:<label>Ücret tipi<select name="unit" value={unit} onChange={e=>setUnit(e.target.value)}><option>Saat</option><option>Gün</option></select></label>}
         </>}
         {['Avans','Ücret'].includes(kind)&&<Method/>}
-        <label>{kind==='Mesai'?unit+' ücreti':'Tutar'} (TL)<input key={kind+unit} name="amount" inputMode="decimal" required/></label>
+        <label>{kind==='Mesai'?unit+' ücreti':'Tutar'} (TL)<input key={kind+unit+person} defaultValue={kind==='Mesai'&&card?decimal(card.amount):kind==='Ücret'&&balance>0?decimal(balance):''} readOnly={kind==='Mesai'&&!!card} name="amount"  inputMode="decimal" required/></label>
       </div>
+      {staff&&person&&<p>{balance>=0?'Seçili gün sonuna kadar kalan':'Fazla ödeme'} {money(Math.abs(balance))}</p>}
+      {kind==='Mesai'&&<p aria-live="polite">{preview}</p>}
       <button className="cb-save">{kind} kaydet</button>
     </form>}
     {book.lines.map((l,index)=>l.day===day&&options.includes(l.kind)&&<div className="cb-row" key={index}>{l.kind} {l.name} {l.start} {l.end} {l.method} · {money(l.amount)}

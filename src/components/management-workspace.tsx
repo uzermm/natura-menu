@@ -12,12 +12,12 @@ import '@/app/ai-manager/yonetim/closing.css';
 type Finance={setup:true}|{setup:false;view:ClosingView;today:string;username?:string};
 type Result={report:ManagerReport}|{finance:Finance};
 
-export default function ManagementWorkspace({section}:{section:'aiManager'|'management'}){
+export default function ManagementWorkspace({section,onSection}:{section:'aiManager'|'management';onSection:(next:'aiManager'|'management')=>void}){
   const [request,setRequest]=useState({query:''});
   const [result,setResult]=useState<Result|null>(null);
   const [error,setError]=useState('');
-  const [finance,setFinance]=useState(section==='management');
-  const back=section==='aiManager'&&<div className="closebook"><button onClick={()=>{setFinance(false);load('');}}>← AI Manager raporları</button></div>;
+  const finance=section==='management';
+  const back=finance&&<div className="closebook"><button onClick={()=>{onSection('aiManager');}}>← AI Manager raporları</button></div>;
   function load(query:string){
     setError('');setResult(null);setRequest({query});
   }
@@ -43,10 +43,10 @@ export default function ManagementWorkspace({section}:{section:'aiManager'|'mana
   if('finance' in result){
     const data=result.finance;
     const refresh=()=>load(request.query);
-    if(data.setup)return <div className="closebook">{back}<h1>{section==='management'?'Yönetim Merkezi':'Finans'}</h1><Setup initial onSaved={refresh}/></div>;
+    if(data.setup)return <div className="closebook">{back}<h1>Finans</h1><Setup initial onSaved={refresh}/></div>;
     return <>
       {back}
-      <Closing title={section==='management'?'Yönetim Merkezi':'Finans'} view={data.view} today={data.today} owner onDay={day=>load(new URLSearchParams({day}).toString())}/>
+      <Closing view={data.view} today={data.today} owner onDay={day=>load(new URLSearchParams({day}).toString())}/>
       <div className="closebook"><Setup initial={false} username={data.username} onSaved={refresh}/></div>
     </>;
   }
@@ -63,6 +63,6 @@ export default function ManagementWorkspace({section}:{section:'aiManager'|'mana
       new FormData(event.target as HTMLFormElement).forEach((v,k)=>params.set(k,String(v)));
       load(params.toString());
     }}>
-    <ManagerReportBody before={<a href="/ai-manager/yonetim" onClick={e=>{e.preventDefault();setFinance(true);load('');}}>Finans</a>} q={result.report.query} data={result.report}/>
+    <ManagerReportBody before={<a href="/ai-manager/yonetim" onClick={e=>{e.preventDefault();onSection('management');}}>Finans</a>} q={result.report.query} data={result.report}/>
   </div>;
 }

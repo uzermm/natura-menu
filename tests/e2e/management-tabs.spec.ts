@@ -10,9 +10,14 @@ test('management tools share the admin shell',async({page,context})=>{
  await expect(page.locator('.ai-report')).toBeVisible();
  await page.locator('.ai-nav').getByText('Veri Kapsamı',{exact:true}).click();
  await expect(page.locator('.ai-nav [aria-current="page"]')).toHaveText('Veri Kapsamı');
- await menu.getByRole('button',{name:'Yönetim Merkezi'}).click();
- await expect(page.locator('.closebook h1').first()).toHaveText('Yönetim Merkezi');
+ await expect(menu.getByRole('button',{name:'Yönetim Merkezi'})).toHaveCount(0);
+ await page.getByRole('link',{name:'Finans',exact:true}).click();
+ await expect(page.locator('.closebook h1').first()).toHaveText('Finans');
  await expect(page).toHaveURL(/\/admin\?section=management/);
  await expect(page.locator('body')).toHaveAttribute('data-shell','active');
+ await page.getByRole('button',{name:/AI Manager raporları/}).click();
+ await expect(page.locator('.ai-report')).toBeVisible();
+ await page.goto('/admin?section=management');
+ await expect(page.locator('.closebook h1').first()).toHaveText('Finans');
  expect(context.pages()).toHaveLength(1);
 });

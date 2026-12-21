@@ -1,0 +1,28 @@
+import type {Book} from './debts.ts';
+import type {Entry} from './daily-close.ts';
+
+export type Line={day:string;kind:string;name:string;amount:number;method:string;voided?:boolean;start?:string;end?:string;pause?:number;rate?:number;unit?:string};
+export function minutes(start:string,end:string,pause:number){
+  const time=(v:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):NaN;
+  const n=time(end)-time(start)-pause;
+  return Number.isInteger(pause)&&pause>=0&&n>0?n:0;
+}
+export function flow(book:Book,entries:Entry[],prefix:string){
+  const within=(r:{day:string;voided?:boolean})=>!r.voided&&r.day.startsWith(prefix);
+  const closing=entries.filter(within);
+  const sum=(rows:{amount:number}[])=>rows.reduce((s,r)=>s+r.amount,0);
+  const incoming=closing.reduce((s,r)=>s+r.cash+r.card+(r.online??0)+(r.meal??0),0);
+  const events=book.lines.filter(within);
+  const wages=events.filter(r=>['Ücret','Avans'].includes(r.kind));
+  const expenses=[...book.expenses.filter(within),...wages];
+  const payments=book.payments.filter(within);
+  const moves=sum(events.filter(r=>r.kind==='Giriş'))-sum(events.filter(r=>r.kind==='Çıkış'));
+  const outgoing=sum(expenses)+sum(payments);
+  const cashOut=sum([...expenses,...payments].filter(r=>r.method==='Nakit'));
+  const c=closing[0];
+  return {incoming,outgoing,expenses:sum(expenses),debts:sum(payments),moves,days:closing.length,
+    online:sum(closing.map(r=>({amount:r.online??0}))),balance:incoming-outgoing,
+    unknown:payments.some(r=>!r.method),cashOut,
+    drawer:c?c.cash+moves-cashOut:null,
+    count:events.find(r=>r.kind==='Sayım')?.amount};
+}

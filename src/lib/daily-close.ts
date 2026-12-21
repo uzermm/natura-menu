@@ -3,7 +3,8 @@ import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
 
 export type Pair={cash:number;card:number};
-export type Entry=Pair & {day:string;revision:number;stamp:string;sourceCash:number|null;sourceCard:number|null};
+export type Extras={online?:number;meal?:number;opening?:number};
+export type Entry=Pair & Extras & {day:string;revision:number;stamp:string;sourceCash:number|null;sourceCard:number|null};
 export type ClosingView={day:string;pos:Pair|null;ledger:Pair;entries:Entry[];recent:Entry[]};
 export function access(op:{id:string;role:string;username:string}|null,owner?:string,reader?:string){
   if(op?.role==='admin' && op.id==='admin' && owner && owner===op.username)return 'owner';
@@ -63,13 +64,19 @@ export function readClosing(d:DatabaseSync,day:string):ClosingView {
   return {day,pos:rows.length?pos:null,ledger,entries:(entries as unknown as Parameters<typeof unseal>[0][]).map(unseal),recent:(recent as unknown as Parameters<typeof unseal>[0][]).map(unseal)};
 }
 // Caller holds BEGIN IMMEDIATE. Revisions are append-only and never touch POS.
-export function appendClosing(d:DatabaseSync,day:string,pair:Pair,revision:number){
+export function appendClosing(d:DatabaseSync,day:string,pair:Pair & Extras,revision:number){
   const view=readClosing(d,day);
   if((view.entries[0]?.revision??0)!==revision)return false;
   d.exec(`CREATE TABLE IF NOT EXISTS owner_closings(
     day TEXT NOT NULL, revision INTEGER NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY(day,revision))`);
-  const sealed=seal({day,revision:revision+1,stamp:new Date().toISOString(),cash:pair.cash,card:pair.card,
+  const previous=view.entries[0];
+  const sealed=seal({online:pair.online??previous?.online,meal:pair.meal??previous?.meal,opening:previous?.opening??pair.opening,day,revision:revision+1,stamp:new Date().toISOString(),cash:pair.cash,card:pair.card,
     sourceCash:view.pos?.cash??null,sourceCard:view.pos?.card??null});
   d.prepare('INSERT INTO owner_closings(day,revision,sealed) VALUES(?,?,?)').run(day,revision+1,sealed);
   return true;
+}
+
+export function latestClosings(d:DatabaseSync):Entry[]{
+  if(!d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_closings'").get())return [];
+  return (d.prepare('SELECT c.* FROM owner_closings c JOIN (SELECT day,MAX(revision) revision FROM owner_closings GROUP BY day) USING(day,revision) ORDER BY day DESC').all() as unknown as Parameters<typeof unseal>[0][]).map(unseal);
 }

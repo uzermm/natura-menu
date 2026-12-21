@@ -116,3 +116,17 @@ test('explicit single reader grant, revocation, password change and role restric
  assert.equal(reader(d),null);
  d.close();
 });
+
+test('settlement and meal channels preserve POS scope and latest revision',async()=>{
+ const {latestClosings}=await import('../src/lib/daily-close.ts');
+ const d=fixture();
+ assert.ok(appendClosing(d,day,{cash:500,card:200,online:300,meal:100,opening:65000},0));
+ assert.ok(appendClosing(d,day,{cash:500,card:200,online:400,meal:100,opening:70000},1));
+ const rows=latestClosings(d);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].online,400);
+ assert.equal(rows[0].opening,65000);
+ assert.equal(rows[0].meal,100);
+ assert.equal(rows[0].sourceCash,null);
+ d.close();
+});

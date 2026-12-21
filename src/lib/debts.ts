@@ -1,14 +1,15 @@
+import {minutes,type Line} from './finance-flow.ts';
 import {requireKey,validDay} from './daily-close.ts';
 import {parseRows} from './debt-rows.ts';
 import {cents} from './closing-money.ts';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
 
-type Payment={index:number;amount:number;day:string;voided?:boolean};
+type Payment={method?:string;index:number;amount:number;day:string;voided?:boolean};
 type Expense={day:string;category:string;amount:number;note:string;method:string;voided?:boolean};
-export type Book={expenses:Expense[];revision:number;rows:{name:string;amount:number;paid:number}[];payments:Payment[]};
+export type Book={lines:Line[];expenses:Expense[];revision:number;rows:{day?:string;due?:string;voided?:boolean;name:string;amount:number;paid:number}[];payments:Payment[]};
 export function readBook(d:DatabaseSync):Book{
-  const book:Book={expenses:[],revision:0,rows:[],payments:[]};
+  const book:Book={lines:[],expenses:[],revision:0,rows:[],payments:[]};
   if(!d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_debts'").get())return book;
   for(const row of d.prepare('SELECT id,data FROM owner_debts ORDER BY id').all()){
     if(row.id!==++book.revision)throw Error('Sıra hatası');
@@ -17,7 +18,10 @@ export function readBook(d:DatabaseSync):Book{
     dec.setAAD(Buffer.from('debts-v1:'+book.revision));
     dec.setAuthTag(raw.subarray(12,28));
     const event=JSON.parse(Buffer.concat([dec.update(raw.subarray(28)),dec.final()]).toString());
-    if(event.expense)book.expenses.push(event.expense);
+    if(event.line)book.lines.push(event.line);
+    else if(event.undo!==undefined)book.lines[event.undo].voided=true;
+    else if(event.drop!==undefined)book.rows[event.drop].voided=true;
+    else if(event.expense)book.expenses.push(event.expense);
     else if(event.reverse!==undefined)book.expenses[event.reverse].voided=true;
     else if(event.rows)book.rows.push(...event.rows);
     else if(event.cancel!==undefined){
@@ -31,11 +35,48 @@ export function readBook(d:DatabaseSync):Book{
   }
   return book;
 }
-export function record(d:DatabaseSync,input:{revision:number;action:string;category?:string;note?:string;method?:string;text?:string;index:number;day?:string;amount?:string}){
+export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:string;unit?:string;pause?:string;due?:string;revision:number;action:string;category?:string;note?:string;method?:string;text?:string;index:number;day?:string;amount?:string}){
   const book=readBook(d);
   if(book.revision!==input.revision)return false;
   let event;
-  if(input.action==='expense'){
+  const methodOK=['Nakit','Kart','Banka'].includes(input.method??'');
+  if(input.action==='undo'||input.action==='drop'){
+    const i=input.index;
+    if(!Number.isSafeInteger(i))return false;
+    if(input.action==='drop'){
+      const r=book.rows[i];
+      if(!r?.day||r.paid||r.voided)return false;
+      event={drop:i};
+    }else{
+      if(!book.lines[i]||book.lines[i].voided)return false;
+      event={undo:i};
+    }
+  }else if(input.action==='line'){
+    const {day,kind,start,end,unit,due}=input;
+    const name=typeof input.note==='string'?input.note.trim():'';
+    const amount=typeof input.amount==='string'?cents(input.amount):null;
+    if(!day||typeof day!=='string'||!validDay(day)||!kind||amount===null||(!amount&&kind!=='Sayım')||
+      (!name&&kind!=='Sayım')||name.length>120)return false;
+    const method=input.method??'';
+    const line:Line={kind,name,amount,day,method};
+    if(kind==='Vadeli'){
+      if(typeof due!=='string'||!/^20\d\d-\d\d-\d\d$/.test(due)||due<day||!Number.isFinite(Date.parse(due))||
+        new Date(due).toISOString().slice(0,10)!==due||book.rows.some(r=>!r.voided&&r.name===name&&r.day===day&&r.amount===amount))return false;
+      event={rows:[{day,due,name,amount,paid:0}]};
+    }else{
+      if(kind==='Mesai'){
+        if(typeof start!=='string'||typeof end!=='string'||!['Saat','Gün'].includes(unit??''))return false;
+        const pause=Number(input.pause??0),n=minutes(start,end,pause);
+        if(!n||book.lines.some(r=>!r.voided&&r.kind===kind&&r.name.toLocaleLowerCase('tr')===name.toLocaleLowerCase('tr')&&r.day===day&&
+          (unit==='Gün'||r.unit==='Gün'||(start<r.end!&&end>r.start!))))return false;
+        Object.assign(line,{start,end,pause,unit,rate:amount,amount:unit==='Gün'?amount:Math.round(amount*n/60)});
+      }else if(kind==='Sayım'){
+        if(book.lines.some(r=>r.kind===kind&&!r.voided&&r.day===day))return false;
+      }else if(['Avans','Ücret'].includes(kind)){if(!methodOK)return false;}
+      else if(!['Giriş','Çıkış'].includes(kind))return false;
+      event={line};
+    }
+  }else if(input.action==='expense'){
     const {category,note,method,day}=input;
     const amount=typeof input.amount==='string'&&cents(input.amount);
     if(!amount||typeof day!=='string'||!validDay(day)||typeof category!=='string'||!category.trim()||category.length>50||
@@ -59,7 +100,8 @@ export function record(d:DatabaseSync,input:{revision:number;action:string;categ
     }else{
       const row=book.rows[index],amount=typeof input.amount==='string'&&cents(input.amount);
       if(input.action!=='pay'||!row||!amount||amount>row.amount-row.paid||typeof day!=='string'||!validDay(day))return false;
-      event={index,amount,day};
+      if(row.voided||(row.day&&day<row.day)||(input.method!==undefined&&!methodOK))return false;
+      event={index,amount,day,method:input.method};
     }
   }else return false;
   const id=book.revision+1,iv=randomBytes(12);

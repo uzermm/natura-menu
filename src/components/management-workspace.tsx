@@ -43,10 +43,10 @@ export default function ManagementWorkspace({section}:{section:'aiManager'|'mana
   if('finance' in result){
     const data=result.finance;
     const refresh=()=>load(request.query);
-    if(data.setup)return <div className="closebook">{back}<h1>Finans</h1><Setup initial onSaved={refresh}/></div>;
+    if(data.setup)return <div className="closebook">{back}<h1>{section==='management'?'Yönetim Merkezi':'Finans'}</h1><Setup initial onSaved={refresh}/></div>;
     return <>
       {back}
-      <Closing view={data.view} today={data.today} owner onDay={day=>load(new URLSearchParams({day}).toString())}/>
+      <Closing title={section==='management'?'Yönetim Merkezi':'Finans'} view={data.view} today={data.today} owner onDay={day=>load(new URLSearchParams({day}).toString())}/>
       <div className="closebook"><Setup initial={false} username={data.username} onSaved={refresh}/></div>
     </>;
   }

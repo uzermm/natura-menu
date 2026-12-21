@@ -9,7 +9,7 @@ const label=(s:string)=>s.split('-').reverse().join('.');
 const input=(n?:number)=>n==null?'':(n/100).toFixed(2).replace('.',',');
 const fmt=(n:number|null)=>n===null?'—':money(n);
 const link=(day:string)=>'/ai-manager/yonetim?day='+day;
-export function Closing({view,today,owner,onDay}:{onDay?:(day:string)=>void;view:ClosingView;today:string;owner:boolean}){
+export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;onDay?:(day:string)=>void;view:ClosingView;today:string;owner:boolean}){
   const {day,pos,ledger,entries,recent}=view;
   const last=entries[0];
   const [cash,setCash]=useState(input(last?.cash));
@@ -36,7 +36,8 @@ export function Closing({view,today,owner,onDay}:{onDay?:(day:string)=>void;view
   }
   return <div className="closebook">
     {!onDay&&<a href="/ai-manager">← AI Manager</a>}
-    <header><h1>Yönetim Merkezi</h1><span>{owner?'İşletme sahibi':'Salt okunur'}</span></header>
+    <header><h1>{title}</h1><span>{owner?'İşletme sahibi':'Salt okunur'}</span></header>
+    <Finance owner={owner} day={day} today={today}>
     <div className="cb-grid"><section>
       <h2>Kafe günlük kapanışı</h2>
       <form onSubmit={onDay?event=>{event.preventDefault();onDay(selected);}:undefined} method="get" className="cb-date"><label>Gün <input name="day" type="date" value={selected} onChange={e=>setSelected(e.target.value)} required max={today}/></label><button disabled={busy}>Aç</button></form>
@@ -75,6 +76,6 @@ export function Closing({view,today,owner,onDay}:{onDay?:(day:string)=>void;view
     {last&&<section><h2>{label(day)} · Kayıt geçmişi</h2>{entries.map(r=><div className="cb-row" key={r.revision}>
       <span>#{r.revision} · {new Date(r.stamp).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</span>
       <span>Nakit {money(r.cash)}</span><span>Kart {money(r.card)}</span></div>)}</section>}
-    <Finance owner={owner} day={day} today={today}/>
+    </Finance>
   </div>;
 }

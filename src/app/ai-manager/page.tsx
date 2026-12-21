@@ -13,6 +13,6 @@ export default async function AiManagerPage({searchParams}:{searchParams:Promise
  let q:ManagerQuery;try{q=managerQuery(params);}catch{return <main className="ai-manager"><h1>Filtreleri kontrol edin</h1><p>Geçerli bir tarih aralığı seçin; tek raporda en fazla 366 gün görüntülenebilir.</p><a href="/ai-manager">Menüye dön</a></main>;}
  let data:ManagerReport;try{data=await managerReport(q);}catch(e){return <main className="ai-manager"><h1>Rapor hazırlanamadı</h1><p role="alert">{managerErrors[(e as Error).message]||'Kaynak şu anda okunamadı. Hiçbir işletme verisi değiştirilmedi.'}</p><a href="/ai-manager">Menüye dön</a></main>;}
  return <main className="ai-manager"><header className="ai-header"><div><a href="/ai-manager" className="ai-brand">NaturApp</a><h1>AI Manager <span>Salt Okunur</span></h1></div><AiManagerSession restricted={op.role==='ai_manager'}/></header><ManagerReportBody q={q} data={data}
- before={await closingAccess()?<a href="/ai-manager/yonetim">Yönetim Merkezi</a>:null}
+ before={await closingAccess()?<a href="/ai-manager/yonetim">Finans</a>:null}
  after={op.role==='admin'&&<a href="/admin">Yönetim Paneli</a>}/></main>;
 }

@@ -12,7 +12,7 @@ export const metadata={title:'Finans | NaturApp',robots:{index:false,follow:fals
 export default async function Page({searchParams}:{searchParams:Promise<{day?:string}>}){
   const role=await closingAccess();
   if(!role)notFound();
-  if(role==='setup')return <main className="closebook"><a href="/admin">← Panel</a><h1>Finans</h1><Setup initial/></main>;
+  if(role==='setup')return <div className="closebook"><h1>Finans</h1><Setup initial/></div>;
   const day=(await searchParams).day??todayTR();
   if(typeof day!=='string'||!validDay(day))notFound();
   const view=readClosing(db(),day);

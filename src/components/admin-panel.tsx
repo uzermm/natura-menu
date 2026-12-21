@@ -98,7 +98,7 @@ export default function AdminPanel({initial,operator,canCloseDay}:{initial:State
    {live.showReconnectWarning&&<div role="alert" className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Canlı bağlantı yeniden kuruluyor. Otomatik yenileme sürüyor.</div>}
    {error&&<div role="alert" className="mb-5 flex items-center gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button aria-label="Hatayı kapat" className="ml-auto h-8 w-8" onClick={()=>setError('')}><X size={16}/></button></div>}
    {canCloseDay&&operator.role==='admin'&&(page==='aiManager'||page==='management')&&
-     <ManagementWorkspace key={page} section={page} onSection={next=>{
+     <ManagementWorkspace section={page} onSection={next=>{
        setPage(next);
        const url=new URL(location.href);
        url.searchParams.set('section',next);

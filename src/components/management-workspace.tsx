@@ -4,6 +4,7 @@ import type {ManagerReport} from '@/lib/ai-manager';
 import type {ClosingView} from '@/lib/daily-close';
 import {Closing} from '@/app/ai-manager/yonetim/closing';
 import {Setup} from '@/app/ai-manager/yonetim/setup';
+import {ManagerNav} from './manager-nav';
 import {ManagerReportBody} from './manager-report';
 import {usePanelRefresh} from '@/lib/panel-refresh';
 import '@/app/ai-manager/style.css';
@@ -17,8 +18,14 @@ export default function ManagementWorkspace({section,onSection}:{section:'aiMana
   const [result,setResult]=useState<Result|null>(null);
   const [error,setError]=useState('');
   const finance=section==='management';
-  const back=finance&&<div className="closebook"><button onClick={()=>{onSection('aiManager');}}>← AI Manager raporları</button></div>;
-  function load(query:string){
+  const [reportQuery,remember]=useState('');
+  const nav=<ManagerNav finance activeFinance={finance} query={reportQuery} navigate={(open,query)=>{
+    const next=open?'management':'aiManager';
+    if(section!==next)onSection(next);
+    load(open?'':query,open);
+  }}/>;
+  function load(query:string,isFinance=finance){
+    if(!isFinance)remember(query);
     setError('');setResult(null);setRequest({query});
   }
   usePanelRefresh(section,async()=>load(request.query));
@@ -31,26 +38,28 @@ export default function ManagementWorkspace({section,onSection}:{section:'aiMana
         const data=await res.json();
         if(controller.signal.aborted)return;
         if(!res.ok){setError(data.error||'Veri alınamadı.');return;}
+        if(!finance)remember(new URLSearchParams(Object.entries(data.query).map(([k,v])=>[k,String(v)])).toString());
         setResult(finance?{finance:data}:{report:data});
       }catch{if(!controller.signal.aborted)setError('Bağlantıyı kontrol edin.');}
     }
     void run();
     return ()=>controller.abort();
   },[finance,request]);
-  if(error)return <div role="alert">{back}{error} <button onClick={()=>load(request.query)}>Tekrar dene</button>
+  function content(){
+  if(error)return <div role="alert">{error} <button onClick={()=>load(request.query)}>Tekrar dene</button>
     <button onClick={()=>load('')}>Filtreleri sıfırla</button></div>;
-  if(!result)return <p role="status">Yükleniyor…</p>;
+  if(!result||finance!==('finance' in result))return <p role="status">Yükleniyor…</p>;
   if('finance' in result){
     const data=result.finance;
     const refresh=()=>load(request.query);
-    if(data.setup)return <div className="closebook">{back}<h1>Finans</h1><Setup initial onSaved={refresh}/></div>;
+    if(data.setup)return <div className="closebook"><h1>Finans</h1><Setup initial onSaved={refresh}/></div>;
     return <>
-      {back}
+      
       <Closing view={data.view} today={data.today} owner onDay={day=>load(new URLSearchParams({day}).toString())}/>
       <div className="closebook"><Setup initial={false} username={data.username} onSaved={refresh}/></div>
     </>;
   }
-  return <div className="ai-manager" style={{minHeight:0,padding:0}}
+  return <div
     onClick={event=>{
       const link=(event.target as Element).closest('a');
       if(!link||link.target||link.pathname!=='/ai-manager'||link.origin!==location.origin)return;
@@ -63,6 +72,11 @@ export default function ManagementWorkspace({section,onSection}:{section:'aiMana
       new FormData(event.target as HTMLFormElement).forEach((v,k)=>params.set(k,String(v)));
       load(params.toString());
     }}>
-    <ManagerReportBody before={<a href="/ai-manager/yonetim" onClick={e=>{e.preventDefault();onSection('management');}}>Finans</a>} q={result.report.query} data={result.report}/>
+    <ManagerReportBody q={result.report.query} data={result.report}/>
+  </div>;
+  }
+  return <div className="ai-manager" style={{minHeight:0,padding:0}}>
+    {nav}
+    {content()}
   </div>;
 }

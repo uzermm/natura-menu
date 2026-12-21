@@ -10,8 +10,6 @@ services:
       PANEL_URL: ${PANEL_URL:-}
       ONLINE_DATA_DIR: /app/online-data
       REQUIRE_EXISTING_DATA: "1"
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in Dokploy Environment}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in Dokploy Environment}
       DATA_DIR: /app/data

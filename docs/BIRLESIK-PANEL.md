@@ -14,7 +14,7 @@ Natura ana uygulamadır. `online/` altında sipariş projesinin kaynakları, gö
 
 Sipariş ve yorum arayüzleri, ortak sol menünün içinde aynı kökenden yüklenen kalıcı bir çalışma alanında açılır. Tek sunucu taraflı Natura oturumu iki modülde de doğrulanır; ikinci bir portal girişi yoktur. Çalışma alanı sekme geçişlerinde kaldırılmaz: sipariş kontrolü, zil ve etkin otomatik baskı sürer. Tarayıcı baskısı için kafe bilgisayarındaki mevcut Chrome sessiz baskı ilkesi ve varsayılan yazıcı kullanılmaya devam eder. Fiziksel yazıcı testi kafede yapılmalıdır.
 
-`online/runtime.mjs` sunucu başladığında 15 saniyelik sipariş kontrolünü ve 5 saniyelik Telegram kuyruk kontrolünü başlatır. Aynı süreçte Next rotalarıyla aynı SQLite dosyası ve sorgu kilidi kullanılır. Web Push kullanıcıları ortak hesapların etkinlik durumuna göre eşitlenir. Her iki push göndericisi kendi VAPID anahtarını istek bazında kullanır; birbirinin anahtarını değiştirmez.
+`online/runtime.mjs` sunucu başladığında 15 saniyelik sipariş kontrolünü ve 5 saniyelik mobil bildirim kuyruk kontrolünü başlatır. Aynı süreçte Next rotalarıyla aynı SQLite dosyası ve sorgu kilidi kullanılır. Web Push kullanıcıları ortak hesapların etkinlik durumuna göre eşitlenir. Her iki push göndericisi kendi VAPID anahtarını istek bazında kullanır; birbirinin anahtarını değiştirmez.
 
 ## Kalıcı veriler
 
@@ -40,8 +40,6 @@ Sipariş ve yorum arayüzleri, ortak sol menünün içinde aynı kökenden yükl
    ONLINE_DATA_DIR=/app/online-data
    MENU_VOLUME_NAME=natura-data
    ONLINE_VOLUME_NAME=mutfak-data
-   TELEGRAM_BOT_TOKEN=MEVCUT_BOT_ANAHTARI
-   TELEGRAM_CHAT_ID=-1003875674660
    ```
 
    Bot anahtarını mevcut sipariş servisinden Dokploy Environment alanına aktarın; GitHub'a veya sohbet içine koymayın.
@@ -106,18 +104,10 @@ Doğrulama: üretim derlemesi, 85 birim/entegrasyon testi, dokunmatik kaydırma 
 
 - Birleşik yedek sunucu içinde otomatik çalışır; panelin açık olması gerekmez. Başlangıçtan yaklaşık bir dakika sonra kontrol edilir, son başarılı yedek 24 saatten eskiyse yeni bir yedek alınır. Başarısız deneme saatte bir yeniden kontrol edilir. Son yedi başarılı yedek korunur.
 - Kafe ve online SQLite dosyaları, online şifreleme/bildirim anahtarları ve menü görselleri birlikte alınır. SQLite kopyaları tamamlandıktan sonra doğrulanır. ADMIN_PASSWORD ve SESSION_SECRET mevcut Dokploy ortamında korunmalıdır; bu değerler yedek veya panel yanıtına yazılmaz.
-- Ayarlar → Sistem bölümünde son başarılı yedek, hata, Telegram kuyruğu ve ortak işlem geçmişi görünür. Yedek ve Telegram yeniden gönderimi yalnız yöneticiye açıktır. Sonucu belirsiz mesajlar otomatik yeniden gönderilmez.
+- Ayarlar → Sistem bölümünde son başarılı yedek, hata, mobil bildirim kuyruğu ve ortak işlem geçmişi görünür. Manuel yedekleme yalnız yöneticiye açıktır.
 - Ayrı konuma ikinci kopya isteğe bağlıdır: mevcut natura servisine ayrı bir yedek depolaması /app/backup-copy olarak bağlanıp BACKUP_COPY_DIR=/app/backup-copy eklenebilir. Bu yol veri dizinlerinin dışında olmalıdır. İkinci konumun gerçekten başka bir sunucuda/depoda olması işletim ayarıdır; yalnız aynı sunucuda ikinci klasör kullanmak sunucu arızasına karşı koruma sağlamaz. Konum ayarlı değilse panel bunu açıkça gösterir. Yeni Dokploy projesi veya GitHub deposu gerekmez.
 - Baskı geçmişi cihazda tutulur. “Tarayıcıya gönderildi” fiziksel çıktı doğrulaması değildir. Otomatik baskı tek bilgisayarda açık tutulmalı; yeniden baskı geçmişteki kayıt üzerinden kontrollü yapılmalıdır.
 - Menü içerik kontrolü eksik açıklama/fotoğraf ve aynı fotoğraf bağlantısının tekrar kullanımını listeler. Gerçek ürün içerikleri ve fotoğraflar işletme tarafından doğrulanarak düzenlenir; sistem içerik uydurmaz.
-
-## Telegram üzerinden sipariş işlemleri
-
-Yeni sipariş mesajlarının altında yan yana **Kabul Et** ve **Hazırlandı** düğmeleri bulunur; sipariş ekranı bağlantısı gösterilmez. Tanımlı Telegram grubundaki bütün üyeler bu düğmeleri kullanabilir. Portalın açık olması gerekmez. Sunucu mevcut `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` ayarlarıyla düğme yanıtlarını arka planda dinler; yeni bir ayar gerekmez.
-
-Her işlemden önce Trendyol üzerindeki güncel durum alınır. Hazırlandı için sipariş önce kabul edilmiş olmalıdır. Tekrar basma, eşzamanlı panel işlemleri ve sonucu belirsiz istekler mevcut sipariş kilidi ve kalıcı işlem kaydıyla korunur. Düğmeler aynı mesajda güncellenir; işlem geçmişine Telegram üyesinin adı ve kimliği yazılır. Önceki sürümlerin gönderdiği eski mesajlara düğme eklenmez. Düğmeler 48 saat geçerlidir.
-
-Ayarlar → Sistem bölümünde Telegram düğme bağlantısının durumu görülebilir. Bot için başka bir webhook veya ikinci `getUpdates` alıcısı çalışıyorsa bağlantı çakışması gösterilir; uygulama diğer bağlantıyı kendiliğinden silmez.
 
 ## Bildirim ve sistem ölçümleri
 

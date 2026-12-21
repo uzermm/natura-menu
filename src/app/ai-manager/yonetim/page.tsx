@@ -8,11 +8,11 @@ import {Closing} from './closing';
 import './closing.css';
 
 export const dynamic='force-dynamic';
-export const metadata={title:'Yönetim Merkezi | NaturApp',robots:{index:false,follow:false}};
+export const metadata={title:'Finans | NaturApp',robots:{index:false,follow:false}};
 export default async function Page({searchParams}:{searchParams:Promise<{day?:string}>}){
   const role=await closingAccess();
   if(!role)notFound();
-  if(role==='setup')return <main className="closebook"><a href="/admin">← Panel</a><h1>Yönetim Merkezi</h1><Setup initial/></main>;
+  if(role==='setup')return <main className="closebook"><a href="/admin">← Panel</a><h1>Finans</h1><Setup initial/></main>;
   const day=(await searchParams).day??todayTR();
   if(typeof day!=='string'||!validDay(day))notFound();
   const view=readClosing(db(),day);

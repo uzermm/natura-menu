@@ -37,12 +37,14 @@ export async function POST(req:Request){
     if(!data||typeof data.day!=='string'||!validDay(data.day)||typeof data.cash!=='string'||
       typeof data.card!=='string'||!Number.isSafeInteger(data.revision)||data.revision<0)
       throw new HttpError(400,'Tarih ve tutarları kontrol edin.');
+    if(!['add','adjust','close'].includes(data.action)||typeof data.note!=='string'||data.note.length>140)
+      throw new HttpError(400,'Sayfayı yenileyip işlem türünü kontrol edin.');
     const cash=cents(data.cash),card=cents(data.card);
     if(cash===null||card===null)throw new HttpError(400,'İki tutarı da girin. Örnek 1.250,50');
     const online=typeof data.online==='string'?cents(data.online):null;
     const meal=typeof data.meal==='string'?cents(data.meal):null;
     if(online===null||meal===null)throw new HttpError(400,'Online ve yemek kartını girin. Tahsilat yoksa 0 yazın.');
-    if(!transaction(()=>appendClosing(db(),data.day,{cash,card,online,meal,opening:openingFor(db(),data.day)},data.revision)))
+    if(!transaction(()=>appendClosing(db(),data.day,{cash,card,online,meal,action:data.action,note:data.note.trim(),opening:openingFor(db(),data.day)},data.revision)))
       throw new HttpError(409,'Bu gün başka bir ekranda değişti. Sayfayı yenileyin.');
     return Response.json({saved:true},{headers:noStore});
   }catch(e){return errorResponse(e);}

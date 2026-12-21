@@ -16,5 +16,6 @@ export default async function Page({searchParams}:{searchParams:Promise<{day?:st
   const day=(await searchParams).day??todayTR();
   if(typeof day!=='string'||!validDay(day))notFound();
   const view=readClosing(db(),day);
-  return <><Closing key={day} view={view} today={todayTR()} owner={role==='owner'}/>{role==='owner'&&<div className="closebook"><Setup initial={false} username={reader(db())?.username}/></div>}</>;
+  return <><Closing key={day+'-'+(view.entries[0]?.revision??0)} view={view} today={todayTR()} owner={role==='owner'}/>{role==='owner'&&<div className="closebook"><Setup initial={false} username={reader(db())?.username}/></div>}</>;
 }
+

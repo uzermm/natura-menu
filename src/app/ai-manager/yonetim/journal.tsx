@@ -21,7 +21,7 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
   if(mode==='Özet')return <>
     {[day,day.slice(0,7)].map(prefix=>{
       const s=flow(book,book.entries,prefix);
-      return <div key={prefix}><h3>{prefix===day?'Günlük':'Aylık'} · {s.days} kayıtlı kapanış</h3>
+      return <div key={prefix}><h3>{prefix===day?'Günlük':'Aylık'} · {s.days} kayıtlı gün · {book.entries.filter(e=>e.day.startsWith(prefix)&&e.open).length} açık</h3>
         <div className="fin-summary">
           <div>Tahsilat<strong>{s.days?money(s.incoming):'—'}</strong></div>
           <div>İçinde online<strong>{s.days?money(s.online):'—'}</strong></div>
@@ -31,7 +31,7 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
         </div>
       </div>;
     })}
-    <p>Yalnız kayıtlı kapanışlar ve ödemeler. Online banka girişleri tahsilata dahildir. Kartların banka valörü, stok maliyeti ve kasa transferleri bu farka dahil değildir. Kâr veya banka bakiyesi olarak kullanmayın.</p>
+    <p>Açık günler dahil kayıtlı tahsilatlar ve ödemeler. Online banka girişleri tahsilata dahildir. Kartların banka valörü, stok maliyeti ve kasa transferleri bu farka dahil değildir. Kâr veya banka bakiyesi olarak kullanmayın.</p>
     <h3>Borç hedefi · 0 TL</h3>
     {['Devreden','Vadeli'].map((label,i)=>{
       const rows=book.rows.filter(r=>!r.voided&&Boolean(r.day)===Boolean(i));
@@ -52,7 +52,7 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
         <div>Sayılan<strong>{daily.count===undefined?'—':money(daily.count)}</strong></div>
         <div>Sayım farkı<strong>{daily.count===undefined||expected===null?'—':money(daily.count-expected)}</strong></div>
       </div>
-      <p>Beklenen kasa için kapanışı kaydedin. Açılış kaydedilene kadar POS ayarı kullanılır. Giriş ve çıkış yalnızca para takviyesi veya çekimi içindir. Kayıtlı gider ve ödemeleri tekrarlamayın. Sayımı değiştirmek için önce eski sayımı geri alın.</p>
+      <p>Beklenen kasa ilk hareketle hesaplanır. Açılış kaydedilene kadar POS ayarı kullanılır. Giriş ve çıkış yalnızca para takviyesi veya çekimi içindir. Kayıtlı gider ve ödemeleri tekrarlamayın. Sayımı değiştirmek için önce eski sayımı geri alın.</p>
       {daily.unknown&&<p role="alert">Ödeme şekli bilinmeyen borç ödemesi var.</p>}
     </>}
     {staff&&<>

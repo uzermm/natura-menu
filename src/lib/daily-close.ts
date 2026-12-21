@@ -3,7 +3,8 @@ import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
 
 export type Pair={cash:number;card:number};
-export type Extras={online?:number;meal?:number;opening?:number};
+export type Mode='add'|'adjust'|'close';
+export type Extras={action?:Mode;open?:boolean;note?:string;online?:number;meal?:number;opening?:number};
 export type Entry=Pair & Extras & {day:string;revision:number;stamp:string;sourceCash:number|null;sourceCard:number|null};
 export type ClosingView={day:string;pos:Pair|null;ledger:Pair;entries:Entry[];recent:Entry[]};
 export function access(op:{id:string;role:string;username:string}|null,owner?:string,reader?:string){
@@ -70,7 +71,22 @@ export function appendClosing(d:DatabaseSync,day:string,pair:Pair & Extras,revis
   d.exec(`CREATE TABLE IF NOT EXISTS owner_closings(
     day TEXT NOT NULL, revision INTEGER NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY(day,revision))`);
   const previous=view.entries[0];
-  const sealed=seal({online:pair.online??previous?.online,meal:pair.meal??previous?.meal,opening:previous?.opening??pair.opening,day,revision:revision+1,stamp:new Date().toISOString(),cash:pair.cash,card:pair.card,
+  const action=pair.action;
+  if(previous?.open&&!action)return false;
+  if(action){
+    const closed=previous&&!previous.open;
+    if((closed&&action!=='adjust')||(!previous&&action==='adjust'))return false;
+    const keys=['cash','card','online','meal'] as const;
+    if(action==='add'&&!keys.some(k=>pair[k]))return false;
+    if(action==='close'&&keys.some(k=>(pair[k]??0)!==(previous?.[k]??0)))return false;
+    pair={...pair};
+    for(const k of keys){
+      const n=(pair[k]??0)+(action==='add'?(previous?.[k]??0):0);
+      if(!Number.isSafeInteger(n)||n<0||n>9999999999)return false;
+      pair[k]=n;
+    }
+  }
+  const sealed=seal({action,open:action==='add'||(action==='adjust'&&!!previous?.open),note:pair.note,online:pair.online??previous?.online,meal:pair.meal??previous?.meal,opening:previous?.opening??pair.opening,day,revision:revision+1,stamp:new Date().toISOString(),cash:pair.cash,card:pair.card,
     sourceCash:view.pos?.cash??null,sourceCard:view.pos?.card??null});
   d.prepare('INSERT INTO owner_closings(day,revision,sealed) VALUES(?,?,?)').run(day,revision+1,sealed);
   return true;

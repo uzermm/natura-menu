@@ -130,3 +130,24 @@ test('settlement and meal channels preserve POS scope and latest revision',async
  assert.equal(rows[0].sourceCash,null);
  d.close();
 });
+
+test('intraday entries accumulate once, corrections and closing never add turnover',async()=>{
+ const {latestClosings}=await import('../src/lib/daily-close.ts');
+ const d=fixture();
+ const first={cash:0,card:0,online:12345,meal:0,action:'add' as const};
+ assert.ok(appendClosing(d,day,first,0));
+ assert.ok(!appendClosing(d,day,first,0));
+ assert.ok(appendClosing(d,day,{...first,cash:500,online:0,meal:800},1));
+ const current=latestClosings(d)[0];
+ assert.equal(current.open,true);
+ assert.equal(current.online,12345);
+ assert.equal(current.meal,800);
+ assert.ok(!appendClosing(d,day,{...first,action:'close'},2));
+ assert.ok(appendClosing(d,day,{...current,action:'close'},2));
+ assert.ok(!appendClosing(d,day,first,3));
+ assert.ok(appendClosing(d,day,{...current,action:'adjust',cash:450},3));
+ assert.equal(latestClosings(d)[0].open,false);
+ assert.equal(latestClosings(d)[0].cash,450);
+ assert.equal(readClosing(d,day).entries.length,4);
+ d.close();
+});

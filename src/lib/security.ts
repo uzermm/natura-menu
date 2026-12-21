@@ -1,5 +1,13 @@
 import { createHmac, randomBytes, timingSafeEqual, scryptSync } from 'node:crypto';
 export const SESSION_SECONDS=12*60*60;
+export const REMEMBER_SECONDS=30*24*60*60;
+export function sessionSeconds(remember:boolean){return remember?REMEMBER_SECONDS:SESSION_SECONDS;}
+// Read only after currentOperator has authenticated the corresponding cookie.
+// A fixed-term session must never be rotated by the activity heartbeat.
+export function fixedSession(token?:string){
+ if(!token||token.length>1024)return false;
+ try{return JSON.parse(Buffer.from(token.split('.')[0],'base64url').toString()).remember===true;}catch{return false;}
+}
 const DEV_SECRET=randomBytes(32).toString('hex');
 export function sessionSecret() {
  const value=process.env.SESSION_SECRET;
@@ -10,11 +18,11 @@ export function sessionSecret() {
 export function safeEqual(a:string,b:string) {const aa=Buffer.from(a),bb=Buffer.from(b);return aa.length===bb.length&&timingSafeEqual(aa,bb);}
 function sign(value:string){return createHmac('sha256',sessionSecret()).update(value).digest('base64url');}
 function signSession(payload:string,credential:string){return sign(`session:${credential}:${payload}`);}
-export function makeSession(now=Date.now(),credential=process.env.ADMIN_PASSWORD||'') {const payload=Buffer.from(JSON.stringify({exp:now+1000*SESSION_SECONDS,nonce:randomBytes(16).toString('hex')})).toString('base64url');return `${payload}.${signSession(payload,credential)}`;}
+export function makeSession(now=Date.now(),credential=process.env.ADMIN_PASSWORD||'',remember=false) {const payload=Buffer.from(JSON.stringify({remember,exp:now+1000*sessionSeconds(remember),nonce:randomBytes(16).toString('hex')})).toString('base64url');return `${payload}.${signSession(payload,credential)}`;}
 export function validSession(token:string|undefined,now=Date.now(),credential=process.env.ADMIN_PASSWORD||'') {
  if(!token||token.length>1024)return false;
  const [payload,sig,...rest]=token.split('.');if(!payload||!sig||rest.length||!safeEqual(signSession(payload,credential),sig))return false;
- try {const data=JSON.parse(Buffer.from(payload,'base64url').toString());return typeof data.exp==='number'&&data.exp>now&&data.exp<=now+1000*SESSION_SECONDS;}catch{return false;}
+ try {const data=JSON.parse(Buffer.from(payload,'base64url').toString());return typeof data.exp==='number'&&data.exp>now&&data.exp<=now+1000*sessionSeconds(data.remember===true);}catch{return false;}
 }
 export function hashPassword(password:string){const salt=randomBytes(16).toString('hex');return `scrypt:${salt}:${scryptSync(password,salt,32).toString('hex')}`;}
 export function verifyPasswordHash(password:string,encoded:string){

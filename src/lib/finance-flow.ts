@@ -13,7 +13,7 @@ export function flow(book:Book,entries:Entry[],prefix:string){
   const sum=(rows:{amount:number}[])=>rows.reduce((s,r)=>s+r.amount,0);
   const incoming=closing.reduce((s,r)=>s+r.cash+r.card+(r.online??0)+(r.meal??0),0);
   const events=book.lines.filter(within);
-  const wages=events.filter(r=>['Ücret','Avans'].includes(r.kind));
+  const wages=events.filter(r=>['Günlük ücret','Ücret','Avans'].includes(r.kind));
   const expenses=[...book.expenses.filter(within),...wages];
   const payments=book.payments.filter(within);
   const moves=sum(events.filter(r=>r.kind==='Giriş'))-sum(events.filter(r=>r.kind==='Çıkış'));

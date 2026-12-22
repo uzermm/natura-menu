@@ -85,7 +85,7 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
         Object.assign(line,{start,end,pause,unit,rate:amount,amount:earnings(unit,amount,n)});
       }else if(kind==='Sayım'){
         if(book.lines.some(r=>r.kind===kind&&!r.voided&&r.day===day))return false;
-      }else if(['Avans','Ücret'].includes(kind)){if(!methodOK)return false;}
+      }else if(['Günlük ücret','Avans','Ücret'].includes(kind)){if(!methodOK)return false;}
       else if(!['Giriş','Çıkış'].includes(kind))return false;
       event={line};
     }

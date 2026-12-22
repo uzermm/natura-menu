@@ -10,10 +10,11 @@ export function quickOptions(book:Book,day:string){
  for(const l of book.lines)if(!l.voided&&['Tarife','Personel'].includes(l.kind)&&l.day<=day)names.set(staffKey(l.name),l.name);
  return {day,names:[...names.values()].sort((a,b)=>a.localeCompare(b,'tr'))};
 }
-export function quickSave(d:DatabaseSync,raw:unknown,actor:string){
+export function quickSave(d:DatabaseSync,raw:unknown,actor:string,owner=false){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return false;
  const data=raw as Record<string,unknown>;
  const {id,type,choice,method,amount,note,day}=data;
+ if(type!=='expense'&&!(owner&&type==='pay'))return false;
  if(Object.keys(data).some(k=>!['id','type','choice','method','amount','note','day'].includes(k))||
     typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||typeof amount!=='string'||!cents(amount)||
     typeof method!=='string'||!methods.includes(method)||typeof choice!=='string'||

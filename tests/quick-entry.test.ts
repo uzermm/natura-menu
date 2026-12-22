@@ -24,7 +24,10 @@ test('limited input, private totals and safe retry',()=>{
   assert.ok(!quickSave(db,{...body,...patch},'kasa'));
  assert.ok(quickSave(db,body,'kasa'));
  assert.ok(quickSave(db,body,'kasa'));
- assert.ok(quickSave(db,{...body,id:randomUUID(),method:'Nakit',type:'pay',choice:'Demo',amount:'500'},'kasa'));
+ const wage={...body,id:randomUUID(),method:'Nakit',type:'pay',choice:'Demo',amount:'500'};
+ assert.ok(!quickSave(db,wage,'kasa'));
+ assert.ok(!quickSave(db,{...body,method:'Banka',id:randomUUID()},'kasa'));
+ assert.ok(quickSave(db,wage,'owner',true));
  const b=readBook(db);
  assert.deepEqual(quickOptions(b,day),{day,names:['Demo']});
  assert.equal(b.expenses[0].enteredBy,'kasa');

@@ -12,14 +12,16 @@ async function allowed(){
  const op=await currentOperator();
  if(!op||!ownerMatches())return null;
  const access=await closingAccess();
- if(access==='owner' || (tillAccess(op)&&access===null))return op;
+ if(access==='owner')return {username:op.username,owner:true};
+ if(tillAccess(op)&&access===null)return {username:op.username,owner:false};
  return null;
 }
 export async function GET(){
  try{
-  if(!await allowed())return reply({},403);
+  const op=await allowed();
+  if(!op)return reply({},403);
   requireKey();
-  return reply(quickOptions(readBook(db()),todayTR()));
+  return reply(op.owner?{...quickOptions(readBook(db()),todayTR()),owner:true}:{day:todayTR()});
  }catch{return reply({},503);}
 }
 export async function POST(req:Request){
@@ -28,6 +30,7 @@ export async function POST(req:Request){
   const data=await jsonBody(req);
   const op=await allowed();
   if(!op)return reply({},403);
-  return transaction(()=>quickSave(db(),data,op.username))?reply({saved:true}):reply({},409);
+  if(!op.owner&&data?.type!=='expense')return reply({},403);
+  return transaction(()=>quickSave(db(),data,op.username,op.owner))?reply({saved:true}):reply({},409);
  }catch{return reply({},400);}
 }

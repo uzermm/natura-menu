@@ -100,6 +100,15 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
     if(!amount||typeof day!=='string'||!validDay(day)||typeof category!=='string'||!category.trim()||category.length>50||
       typeof note!=='string'||note.length>200||typeof method!=='string'||!['Nakit','Kart','Banka'].includes(method))return false;
     event={expense:{...meta,category,note,method,day,amount}};
+  }else if(input.action==='correctExpense'){
+    const {index,day,category,note}=input;
+    const old=book.expenses[index];
+    if(!Number.isSafeInteger(index)||!old||old.voided||typeof day!=='string'||!validDay(day)||
+      typeof category!=='string'||!category.trim()||category.length>50||
+      typeof note!=='string'||note.length>200)return false;
+    // Both entries are committed by the owner's ledger transaction.
+    append(d,book.revision+1,{reverse:index});
+    return append(d,book.revision+2,{expense:{...old,day,category:category.trim(),note:note.trim()},corrects:index});
   }else if(input.action==='reverse'){
     const e=book.expenses[input.index];
     if(!Number.isSafeInteger(input.index)||!e||e.voided)return false;

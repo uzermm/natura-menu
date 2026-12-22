@@ -1,6 +1,12 @@
 import {createHash} from 'node:crypto';
 
 export const headers=[["Gösterge","Değer"],["Gün","Kanal","Şube","Sipariş","Brüt TL","İndirim TL","İndirim sonrası TL","İade TL","Net TL"],["Gün","Saat","Kanal","Şube","Sipariş","Brüt TL","İndirim TL","İndirim sonrası TL","İade TL","Net TL"],["Dönem başı","Dönem sonu","Kanal","Şube","Ürün","Seçenek","Adet","Brüt TL","Net TL"],["Kategori","Ürün","Seçenek","Fiyat TL","Aktif","Tükendi"],["Gün","Durum","Nakit TL","Kart TL","Online yatan TL","Yemek kartı TL","Açılış TL","Nakit ödeme TL","Diğer net giriş TL","Beklenen TL","Sayılan TL","Sayım farkı TL","POS farkı TL"],["Gün","Kategori","Ödeme","Tutar TL"],["Gün","Personel kodu","Ödeme","Tutar TL"],["Kayıt","Tür","Alış günü","Vade","Başlangıç TL","Ödenen TL","Kalan TL"],["Gün","Kayıt","Ödeme","Tutar TL"],["Gün","Başlangıç","Bitiş","Durum","Çocuk","Yetişkin"]];
+headers[1].push('Tahmini online hakediş TL (%62)');
+headers[2].push('Tahmini online hakediş TL (%62)');
+export function payout(r){
+ if(!r.channel?.startsWith('ONLINE:')||!Number.isSafeInteger(r.after_discount)||!Number.isSafeInteger(r.discount)||r.after_discount<0)return null;
+ return Math.round(r.after_discount*62/100)/100;
+}
 const hash=value=>createHash('sha256').update(value).digest('hex');
 export const expectedClient=id=>typeof id==='string'&&hash(id)==='f86e45e3a5de699d8890ce933bc3b726183167d66971d9b68d937e407a5c583e';
 export function privateOnly(acl,email){
@@ -33,11 +39,11 @@ export function tables({daily,hourly,products,menu,from,to,entries,book,events,f
   [['Bağlantı','Aktarıldı'],['Son veri (İstanbul)',new Date().toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})],
    ['Satış dönemi',from+' – '+to],['Online kaynak',c.available?'Erişilebilir':'Veri yok'],['Online son güncelleme',c.last_success],
    ['Online ilk kayıt',c.earliest],['Online son kayıt',c.latest],['Kafe ilk kayıt',daily.coverage.cafe.earliest],
-   ['Kapsam','Finans geçmişi ve yaklaşan etkinlikler. Boş tutarlar bilinmiyor.'],
+   ['Hakediş','Online kampanya sonrası tutarın %62’si. Eksik indirim bilgisi varsa boş bırakılır. Tahsilata eklenmez.'],['Kapsam','Finans geçmişi ve yaklaşan etkinlikler. Boş tutarlar bilinmiyor.'],
    ['Uyarı','Online satış ile bankaya yatan parayı toplamayın. POS farkı kayıt anına aittir.'],
    ...daily.warnings.map(w=>['Satış notu',w])],
-  daily.rows.map(r=>[r.date,...totals(r)]),
-  hourly.rows.map(r=>[r.date,r.hour,...totals(r)]),
+  daily.rows.map(r=>[r.date,...totals(r),payout(r)]),
+  hourly.rows.map(r=>[r.date,r.hour,...totals(r),payout(r)]),
   products.rows.map(r=>[from,to,...channel(r),r.name,r.variant,r.quantity,tl(r.gross),tl(r.net)]),
   menu.rows.flatMap(r=>[{name:'',price:r.price},...r.variants].map(v=>[r.category_name,r.name,v.name,tl(v.price),r.active?'Evet':'Hayır',r.sold_out?'Evet':'Hayır'])),
   cash,book.expenses.filter(r=>!r.voided).map(r=>[r.day,r.category,r.method,tl(r.amount)]),pay,
@@ -53,7 +59,7 @@ export function requests(data){
    userEnteredValue:typeof v==='number'?{numberValue:v}:{stringValue:String(v)}
   })}));
   const rowCount=Math.max(100,rows.length);
-  return [{updateSheetProperties:{properties:{sheetId,gridProperties:{rowCount}},fields:'gridProperties.rowCount'}},
+  return [{updateSheetProperties:{properties:{sheetId,gridProperties:{rowCount,...(i===1||i===2?{columnCount:headers[i].length}:{})}},fields:i===1||i===2?'gridProperties.rowCount,gridProperties.columnCount':'gridProperties.rowCount'}},
    {updateCells:{range:{sheetId,startRowIndex:0,endRowIndex:rowCount,startColumnIndex:0,endColumnIndex:headers[i].length},rows,fields:'userEnteredValue'}}];
  });
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {flow} from '../src/lib/finance-flow.ts';
 // @ts-ignore native Node module
-import {tables,requests,privateOnly} from '../online/reports/model.mjs';
+import {payout,tables,requests,privateOnly} from '../online/reports/model.mjs';
 
 test('reports fail closed for broader sharing',()=>{
  const permissions=[{type:'user',role:'owner',emailAddress:'other@example.org'},{type:'user',role:'writer',emailAddress:'svc'}];
@@ -20,4 +20,11 @@ test('reports omit personal details, voids and unknown amounts and never send fo
  const batch=JSON.stringify(requests(values));
  assert.ok(!batch.includes('SECRET')&&!batch.includes('formulaValue'));
  assert.ok(batch.includes('"stringValue":"=1+2"'));
+});
+
+test('online estimate uses discounted sales only',()=>{
+ const sale={channel:'ONLINE:1',gross:10000,discount:2000,after_discount:8000};
+ assert.equal(payout(sale),49.6);
+ assert.equal(payout({...sale,discount:null}),null);
+ assert.equal(payout({...sale,channel:'CAFE_TABLE'}),null);
 });

@@ -1,7 +1,7 @@
 import type {Book} from './debts.ts';
 import type {Entry} from './daily-close.ts';
 
-export type Line={day:string;kind:string;name:string;amount:number;method:string;voided?:boolean;start?:string;end?:string;pause?:number;rate?:number;unit?:string};
+export type Line={enteredBy?:string;requestId?:string;day:string;kind:string;name:string;amount:number;method:string;voided?:boolean;start?:string;end?:string;pause?:number;rate?:number;unit?:string};
 export function minutes(start:string,end:string,pause:number){
   const time=(v:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):NaN;
   const n=time(end)-time(start)-pause;

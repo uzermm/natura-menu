@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {quickSave,quickOptions} from '../src/lib/quick-entry.ts';
+import {tillAccess} from '../src/lib/quick-options.ts';
+import {todayTR} from '../src/lib/daily-close.ts';
+import {readBook,record} from '../src/lib/debts.ts';
+import {flow} from '../src/lib/finance-flow.ts';
+
+test('only the intended cashier sees quick entry',()=>{
+ const op={id:'1',role:'cashier',username:'kasa'};
+ assert.ok(tillAccess(op));
+ for(const role of ['waiter','kitchen','ai_manager','admin'])assert.ok(!tillAccess({...op,role}));
+ assert.ok(!tillAccess({...op,username:'other'}));
+ assert.ok(!tillAccess(null));
+});
+test('limited input, private totals and safe retry',()=>{
+ process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+ const db=new DatabaseSync(':memory:'),day=todayTR();
+ assert.ok(record(db,{index:0,action:'rates',revision:0,day,text:'Demo',amount:'500',unit:'Gün'}));
+ const body={type:'expense',day,choice:'Gıda',amount:'125,50',method:'Kart',note:'',id:randomUUID()};
+ for(const patch of [{day:'2020-01-01'},{action:'undo'},{amount:'0'},{type:'Avans'},{type:'pay',choice:'Unknown'},{enteredBy:'admin'}])
+  assert.ok(!quickSave(db,{...body,...patch},'kasa'));
+ assert.ok(quickSave(db,body,'kasa'));
+ assert.ok(quickSave(db,body,'kasa'));
+ assert.ok(quickSave(db,{...body,id:randomUUID(),method:'Nakit',type:'pay',choice:'Demo',amount:'500'},'kasa'));
+ const b=readBook(db);
+ assert.deepEqual(quickOptions(b,day),{day,names:['Demo']});
+ assert.equal(b.expenses[0].enteredBy,'kasa');
+ assert.equal(flow(b,[],day).expenses,62550);
+ assert.equal(flow(b,[],day).cashOut,50000);
+ db.close();
+});

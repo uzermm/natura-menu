@@ -6,11 +6,14 @@ import {db,dataDir} from './db';
 import {access,configuredKey} from './daily-close';
 import {reader,localKey} from './closing-key';
 
+export function ownerMatches(){
+  return !process.env.NATURA_OWNER_USERNAME||process.env.NATURA_OWNER_USERNAME===adminUsername(db());
+}
 export async function closingAccess(){
   const jar=await cookies();
   const primary=validSession(jar.get('natura_session')?.value);
   const owner=adminUsername(db());
-  if(process.env.NATURA_OWNER_USERNAME && process.env.NATURA_OWNER_USERNAME!==owner)return null;
+  if(!ownerMatches())return null;
   try{
     if(process.env.NATURA_CLOSING_KEY && !configuredKey())return null;
     if(!configuredKey()&&!localKey(dataDir))return primary?'setup':null;

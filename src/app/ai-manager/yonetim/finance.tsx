@@ -85,8 +85,8 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
           <label>Toplam (TL)<input required inputMode="decimal" name="amount"/></label>
           <label>Firma, belge no veya ürün (isteğe bağlı)<input name="note" maxLength={200}/></label></div>
           <button className="cb-save">Gideri kaydet</button></form>}
-        {book.lines.map((l,i)=>l.day===day&&!l.voided&&['Günlük ücret','Ücret','Avans'].includes(l.kind)&&<div className="cb-row" key={'staff'+i}>{l.kind} · {l.name} · {l.method} · {money(l.amount)} (Puantaj)</div>)}
-        {expenses.map((e,i)=>e.day===day&&<div className="cb-row" key={i}>{e.category} · {e.method} · {e.note} <strong>{money(e.amount)}</strong>
+        {book.lines.map((l,i)=>l.day===day&&!l.voided&&['Günlük ücret','Ücret','Avans'].includes(l.kind)&&<div className="cb-row" key={'staff'+i}>{l.kind} · {l.name} · {l.method} · {money(l.amount)} (Puantaj) {l.enteredBy&&" · "+l.enteredBy}</div>)}
+        {expenses.map((e,i)=>e.day===day&&<div className="cb-row" key={i}>{e.category} · {e.method} · {e.note} {e.enteredBy&&' · '+e.enteredBy} <strong>{money(e.amount)}</strong>
           {e.voided?'İptal':owner&&<button onClick={()=>confirm('Gider kaydı geri alınsın mı?')&&load({action:'reverse',index:i})}>Kaydı geri al</button>}</div>)}
       </>}
     </fieldset>

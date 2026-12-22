@@ -3,7 +3,6 @@ import {useState,type ReactNode} from 'react';
 import {money} from '@/lib/types';
 import {parseRows} from '@/lib/debt-rows';
 import {Journal,Method,type Ledger} from './journal';
-import {flow} from '@/lib/finance-flow';
 
 const url='/api/ai-manager/debts';
 export function Finance({owner,day:initialDay,today,children}:{children:ReactNode;owner:boolean;day:string;today:string}){
@@ -30,14 +29,13 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
   }
   let preview:ReturnType<typeof parseRows>=[];
   try{if(text)preview=parseRows(text);}catch{}
-  const rows=(book?.rows??[]).filter(r=>!r.voided&&Boolean(r.day)===(mode==='Vadeli alışlar')),expenses=book?.expenses??[];
+  const rows=(book?.rows??[]).filter(r=>!r.voided&&Boolean(r.day)===(mode==='Vadeli alışlar'));
   const total=rows.reduce((a,b)=>a+b.amount,0),paid=rows.reduce((a,b)=>a+b.paid,0);
-  const sum=(date:string)=>book?flow(book,book.entries,date).expenses:0;
   return <>
     <nav className="fin-tabs" aria-label="Finans bölümleri">
-      {['Kasa girişi','Kasa hareketleri','Alışveriş ve giderler','Vadeli alışlar','Devreden borçlar','Ücret','Özet'].map(m=>
+      {['Kasa girişi','Kasa hareketleri','Vadeli alışlar','Devreden borçlar','Özet'].map(m=>
         <button type="button" disabled={busy} key={m} aria-pressed={mode===m}
-          onClick={()=>{select(m);if(m!=='Kasa girişi')load();}}>{m}</button>)}
+          onClick={()=>{select(m);if(m==='Kasa hareketleri'){setDay(today);set(undefined);load(undefined,today);return;}if(m!=='Kasa girişi')load();}}>{m}</button>)}
     </nav>
     <div hidden={mode!=='Kasa girişi'}>{children}</div>
     {mode!=='Kasa girişi'&&<section className="fin-panel">
@@ -45,10 +43,10 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
       <div className="cb-total"><h2>{mode}</h2><button type="button" onClick={()=>load()}>Yenile</button></div>
       {error&&<p role="alert">{error}</p>}
       {busy&&<p>Güncelleniyor…</p>}
-      {mode!=='Devreden borçlar'&&<label className="cb-date">Tarih<input type="date" required min="2000-01-01" max={today} value={day} onChange={e=>{
+      {mode!=='Devreden borçlar'&&<label className="cb-date">{mode==='Kasa hareketleri'?'Kasa günü':'Tarih'}<input type="date" required min="2000-01-01" max={today} value={day} onChange={e=>{
         const v=e.target.value;if(e.target.validity.valid){setDay(v);set(undefined);load(undefined,v);}
       }}/></label>}
-      {book&&['Özet','Kasa hareketleri','Ücret','Vadeli alışlar'].includes(mode)&&<Journal key={mode+day} book={book} day={day} mode={mode} owner={owner} load={load}/>}
+      {book&&['Özet','Kasa hareketleri','Vadeli alışlar'].includes(mode)&&<Journal today={today} key={mode+day} book={book} day={day} mode={mode} owner={owner} load={load}/>}
       {book&&(mode==='Devreden borçlar'||mode==='Vadeli alışlar')&&<>
 
         <div className="fin-summary"><div>Başlangıç<strong>{money(total)}</strong></div><div>Ödenen<strong>{money(paid)}</strong></div><div>Kapanan<strong>{rows.filter(r=>r.paid===r.amount).length} / {rows.length}</strong></div></div>
@@ -71,23 +69,6 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
           <p>{preview.length} kalem · {money(preview.reduce((a,b)=>a+b.amount,0))}</p>
           <button disabled={!preview.length} onClick={()=>confirm('Liste kontrol edildi mi? Borçlar kalıcı olarak eklenecek.')&&load({action:'add',text})}>Borçları kaydet</button>
         </details>}
-      </>}
-      {book&&mode==='Alışveriş ve giderler'&&<>
-        <p>Personel ödemeleri için Ücret sekmesini kullanın. Eski borçları borç ekranından düşün.</p>
-        <div className="cb-total">Gün {money(sum(day))} · Ay {money(sum(day.slice(0,7)))}</div>
-        {owner&&<form key={book.expenses.length} onSubmit={e=>{
-          e.preventDefault();const f=new FormData(e.currentTarget);
-          if(confirm(day+' için '+f.get('amount')+' TL gider kaydedilsin mi?'))load({action:'expense',day,...Object.fromEntries(f)});
-        }}>
-          <div className="cb-fields"><label>Kategori <select name="category" required defaultValue=""><option value="">Seçin</option>
-            {['Gıda','İçecek','Ambalaj','Temizlik','Kira','Faturalar','Vergi ve SGK','Bakım','Diğer'].map(c=><option key={c}>{c}</option>)}</select></label>
-          <label>Ödeme <select name="method" required defaultValue=""><option value="">Seçin</option><option>Nakit</option><option>Kart</option><option>Banka</option></select></label>
-          <label>Toplam (TL)<input required inputMode="decimal" name="amount"/></label>
-          <label>Firma, belge no veya ürün (isteğe bağlı)<input name="note" maxLength={200}/></label></div>
-          <button className="cb-save">Gideri kaydet</button></form>}
-        {book.lines.map((l,i)=>l.day===day&&!l.voided&&['Günlük ücret','Ücret','Avans'].includes(l.kind)&&<div className="cb-row" key={'staff'+i}>Ücret · {l.name} · {l.method} · {money(l.amount)} {l.enteredBy&&" · "+l.enteredBy}</div>)}
-        {expenses.map((e,i)=>e.day===day&&<div className="cb-row" key={i}>{e.category} · {e.method} · {e.note} {e.enteredBy&&' · '+e.enteredBy} <strong>{money(e.amount)}</strong>
-          {e.voided?'İptal':owner&&<button onClick={()=>confirm('Gider kaydı geri alınsın mı?')&&load({action:'reverse',index:i})}>Kaydı geri al</button>}</div>)}
       </>}
     </fieldset>
     </section>}

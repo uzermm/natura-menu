@@ -2,54 +2,28 @@
 import {useState} from 'react';
 import type {Book} from '@/lib/debts';
 import type {Entry} from '@/lib/daily-close';
-import {flow,staffKey,wageHistory} from '@/lib/finance-flow';
+import {flow} from '@/lib/finance-flow';
 import {money} from '@/lib/types';
 export type Ledger=Book & {opening:number;entries:Entry[]};
 export function Method(){
   return <label>Ödeme şekli<select name="method" defaultValue="" required><option value="">Seçin</option><option>Nakit</option><option>Kart</option><option>Banka</option></select></label>;
 }
-export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:string;owner:boolean;load:(data:object)=>void}){
+export function Journal({today,book,day,mode,owner,load}:{today:string;book:Ledger;day:string;mode:string;owner:boolean;load:(data:object)=>void}){
   const daily=flow(book,book.entries,day);
   const expected=daily.drawer===null||daily.unknown?null:book.opening+daily.drawer;
 
   const credit=mode==='Vadeli alışlar';
   const options=credit?['Vadeli']:['Sayım','Giriş','Çıkış'];
   const [kind,setKind]=useState(options[0]);
-  if(mode==='Ücret'){
-    const history=wageHistory(book.lines);
-    const names=Array.from(new Map(book.lines.filter(l=>!l.voided&&['Personel','Tarife','Mesai','Ücret','Avans','Günlük ücret'].includes(l.kind)).map(l=>[staffKey(l.name),l.name])).values()).sort((a,b)=>a.localeCompare(b,'tr'));
-    return <>
-     {owner&&<>
-      <details key={'staff'+book.revision} open={!names.length}><summary>Personel ekle</summary>
-       <form onSubmit={e=>{e.preventDefault();load({action:'staff',day,note:new FormData(e.currentTarget).get('note')})}}>
-        <label>Adı<input name="note" required maxLength={120}/></label>
-        <button className="cb-save">İsmi kaydet</button>
-       </form>
-      </details>
-      <form key={book.revision} onSubmit={e=>{
-       e.preventDefault();
-       const data=Object.fromEntries(new FormData(e.currentTarget));
-       if(confirm(day+' · '+data.note+' · '+data.amount+' TL · '+data.method+' kaydedilsin mi?'))load({action:'line',kind:'Ücret',day,...data});
-      }}>
-       <div className="cb-fields">
-        <label>Personel<select name="note" defaultValue="" required><option value="">Seçin</option>{names.map(n=><option key={n}>{n}</option>)}</select></label>
-        <label>Ücret (TL)<input name="amount" inputMode="decimal" placeholder="0,00" required/></label>
-       </div>
-       <details><summary>Ödeme şekli (varsayılan nakit)</summary><select name="method" aria-label="Ödeme şekli" defaultValue="Nakit"><option>Nakit</option><option>Banka</option><option>Kart</option></select></details>
-       <button className="cb-save" disabled={!names.length}>Ücreti kaydet</button>
-      </form>
-     </>}
-     <div className="cb-total">Günlük ödenen <strong>{money(history.filter(h=>h.day===day).reduce((a,h)=>a+h.paid,0))}</strong></div>
-     {history.filter(h=>h.day<=day).map(h=><details key={h.day+h.name}>
-      <summary>{h.day} · {h.name} · Ücret · {h.paid?money(h.paid):'Ödeme kaydı yok'}</summary>
-      {h.earned>0&&<p>Eski hakediş {money(h.earned)}. Ödenen toplama yalnızca ödeme kayıtları dahildir.</p>}
-      {h.items.map(({index,line})=><div key={index} className="cb-row">
-       {line.kind==='Mesai'?'Hakediş kaydı':line.kind==='Avans'?'Avans ödemesi':'Ücret'} · {line.method} {money(line.amount)} {line.enteredBy}
-       {owner&&<button onClick={()=>confirm(h.day+' · '+h.name+' · '+money(line.amount)+' kaydı geri alınsın mı?')&&load({action:'undo',index})}>Geri al</button>}
-      </div>)}
-     </details>)}
-    </>;
-  }
+  const [from,start]=useState(day);
+  const [to,end]=useState(day);
+  const valid=from>='2000-01-01'&&from<=to&&to<=today;
+  const rows=mode!=='Kasa hareketleri'||!valid?[]:[
+    ...book.expenses.map((r,index)=>({...r,index,action:'reverse',label:[r.category,r.note].filter(Boolean).join(' · ')})),
+    ...book.lines.flatMap((r,index)=>['Günlük ücret','Ücret','Avans'].includes(r.kind)?
+      [{...r,index,action:'undo',label:'Ücret · '+r.name}]:[])
+  ].filter(r=>from<=r.day&&r.day<=to).reverse().sort((a,b)=>b.day.localeCompare(a.day));
+  const sum=(action:string)=>rows.reduce((s,r)=>r.voided||r.action!==action?s:s+r.amount,0);
   if(mode==='Özet')return <>
     {[day,day.slice(0,7)].map(prefix=>{
       const s=flow(book,book.entries,prefix);
@@ -103,5 +77,32 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
     </form>}
     {book.lines.map((l,index)=>l.day===day&&options.includes(l.kind)&&<div className="cb-row" key={index}>{l.kind} {l.name} {l.start} {l.end} {l.method} · {money(l.amount)} {l.enteredBy&&' · '+l.enteredBy}
       {l.voided?'İptal':owner&&<button onClick={()=>confirm('Bu kayıt geri alınsın mı?')&&load({action:'undo',index})}>Geri al</button>}</div>)}
+    {!credit&&<section aria-label="Ödeme dökümü">
+      <h3>Harcama ve ücret dökümü</h3>
+      <div className="cb-date">
+        <label>Başlangıç tarihi<input type="date" min="2000-01-01" max={today} value={from} onChange={e=>start(e.target.value)}/></label>
+        <label>Bitiş tarihi<input type="date" min="2000-01-01" max={today} value={to} onChange={e=>end(e.target.value)}/></label>
+        <button type="button" onClick={()=>{start(today);end(today)}}>Bugün</button>
+      </div>
+      {!valid?<p role="alert">Bugünü geçmeyen geçerli bir tarih aralığı seçin.</p>:<>
+        <div className="fin-summary">
+          <div>Harcamalar<strong>{money(sum('reverse'))}</strong></div>
+          <div>Ücretler<strong>{money(sum('undo'))}</strong></div>
+          <div>Toplam<strong>{money(sum('reverse')+sum('undo'))}</strong></div>
+        </div>
+        {!rows.length&&<p>Bu aralıkta kayıt yok.</p>}
+        {rows.map(r=><div className="cb-row" key={r.action+r.index}>
+          <span>{r.day.split('-').reverse().join('.')} · {r.label} · {r.method} {r.enteredBy&&' · '+r.enteredBy}</span>
+          <strong>{money(r.amount)}</strong>
+          {r.voided?'İptal':owner&&<button type="button" onClick={()=>confirm(r.day+' · '+r.label+' · '+money(r.amount)+' geri alınsın mı?')&&load({action:r.action,index:r.index})}>Geri al</button>}
+        </div>)}
+      </>}
+      {owner&&<details key={'staff'+book.revision}><summary>Personel ekle</summary>
+       <form onSubmit={e=>{e.preventDefault();load({action:'staff',day,note:new FormData(e.currentTarget).get('note')})}}>
+        <label>Adı<input name="note" required maxLength={120}/></label>
+        <button className="cb-save">İsmi kaydet</button>
+       </form>
+      </details>}
+    </section>}
   </>;
 }

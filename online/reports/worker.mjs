@@ -48,4 +48,18 @@ async function run(){
  await auth.request({method:'POST',timeout:40000,url:'https://sheets.googleapis.com/v4/spreadsheets/'+id+':batchUpdate',data:body,retry:false});
  parentPort.postMessage('Tamamlandı');
 }
-run().catch(()=>parentPort.postMessage(stage));
+run().catch(err=>{
+ const api=stage.startsWith('Drive API')?'Google Drive API':stage.startsWith('Sheets API')?'Google Sheets API':null;
+ const error=err?.response?.data?.error;
+ const status=err?.response?.status;
+ if(api){
+  if(error?.details?.some?.(v=>v.reason==='SERVICE_DISABLED')||error?.errors?.some?.(v=>v.reason==='accessNotConfigured'))
+   stage=api+' devre dışı. naturapp-518210 projesinde etkinleştirin.';
+  else if(status===401||error==='invalid_grant')stage='Google hizmet hesabı doğrulanamadı.';
+  else if(status===404)stage=api+' tabloyu bulamadı. Hizmet hesabı paylaşımını kontrol edin.';
+  else if(status===403)stage=api+' erişimi reddetti (403). API izinlerini ve dosya paylaşımını kontrol edin.';
+  else if(status===429)stage=api+' istek sınırına ulaşıldı. Otomatik yeniden denenecek.';
+  else if(Number.isInteger(status))stage=api+' yanıtı · '+status;
+ }
+ parentPort.postMessage(stage);
+});

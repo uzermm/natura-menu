@@ -54,6 +54,7 @@ test('management tools share the admin shell',async({page,context})=>{
   kiosk.on('dialog',d=>d.accept());
   for(const [section,item,amount] of [['Harcama','Gıda','86,25'],['Personel ücreti','PuantajDemo','650']]){
    await kiosk.getByRole('button',{name:section,exact:true}).click();
+   await expect(kiosk.getByPlaceholder(/Firma veya fiş no/)).toHaveCount(0);
    await kiosk.getByRole('button',{name:item,exact:true}).click();
    await kiosk.getByLabel('Tutar (TL)',{exact:true}).fill(amount);
    await kiosk.getByRole('button',{name:/^(Harcamayı|Ücreti) kaydet/}).click();

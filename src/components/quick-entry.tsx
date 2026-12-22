@@ -12,7 +12,7 @@ function tile(active:boolean){
 export function QuickEntry(){
  const [options,setOptions]=useState<Options>();
  const [pay,setPay]=useState(false),[choice,choose]=useState(''),[method,setMethod]=useState('Nakit');
- const [amount,setAmount]=useState(''),[note,setNote]=useState('');
+ const [amount,setAmount]=useState('');
  const [busy,lock]=useState(false),[notice,say]=useState(''),[error,warn]=useState('');
  const request=useRef(''),saving=useRef(false),field=useRef<HTMLInputElement>(null);
  useEffect(()=>{
@@ -24,7 +24,7 @@ export function QuickEntry(){
   return ()=>controller.abort();
  },[]);
  function reset(){
-  choose('');setMethod('Nakit');setAmount('');setNote('');say('');warn('');request.current='';
+  choose('');setMethod('Nakit');setAmount('');say('');warn('');request.current='';
  }
  const value=cents(amount);
  async function save(){
@@ -35,7 +35,7 @@ export function QuickEntry(){
   try{
    request.current ||= crypto.randomUUID();
    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-    id:request.current,type:pay?'pay':'expense',day:options.day,choice,method,amount,note
+    id:request.current,type:pay?'pay':'expense',day:options.day,choice,method,amount,note:''
    })});
    if(response.status===409){warn('Kayıt reddedildi. Tarihi, gün kapanışını ve seçiminizi kontrol edin.');return;}
    if(response.status===403){warn('Kayıt yetkiniz yok.');return;}
@@ -61,7 +61,6 @@ export function QuickEntry(){
      <input ref={field} className="mt-1 w-full rounded-xl border p-3 text-2xl font-bold" placeholder="0,00" inputMode="decimal" required value={amount} onChange={e=>setAmount(e.target.value)}/></label>
     {amount&&!value&&<p role="alert">Pozitif bir tutar yazın. Örnek 250,50</p>}
     <div className="grid grid-cols-3 gap-2">{methods.map(m=><button type="button" key={m} className={tile(method===m)} aria-pressed={method===m} onClick={()=>setMethod(m)}>{m}</button>)}</div>
-    {!pay&&<input className="w-full rounded-xl border p-3" aria-label="Açıklama" placeholder="Firma veya fiş no (isteğe bağlı)" maxLength={200} value={note} onChange={e=>setNote(e.target.value)}/>}
     {pay&&<p className="text-sm text-stone-600">Ödeme doğrudan giderlere eklenir.</p>}
     <button type="submit" disabled={!choice||!value||busy} className="w-full rounded-xl bg-emerald-900 p-4 font-semibold text-white disabled:opacity-50">{busy?'Kaydediliyor…':(pay?'Ücreti kaydet':'Harcamayı kaydet')+(value?' · '+money(value):'')}</button>
    </fieldset>

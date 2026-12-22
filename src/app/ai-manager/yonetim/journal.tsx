@@ -134,10 +134,10 @@ export function Journal({book,day,mode,owner,load}:{book:Ledger;day:string;mode:
         return <details key={name}><summary>{name} · {rate?money(rate.amount)+"/"+rate.unit:"Tarife yok"} · Ay {(mins/60).toFixed(2)} saat · {earned>=paid?'Kalan':'Fazla ödeme'} {money(Math.abs(earned-paid))}</summary>
           <p>Tüm dönem · Hakediş {money(earned)} · Ödeme {money(paid)}</p>
           {profiles.filter(l=>staffKey(l.name)===staffKey(name)).slice().reverse().map((l,i)=><p key={'r'+i}>{l.day} · Tarife · {money(l.amount)}/{l.unit}</p>)}
-          {rows.slice().reverse().map((l,i)=><p key={i}>{l.day} · {l.kind} {l.start} {l.end} {l.method} · {money(l.amount)}</p>)}</details>;
+          {rows.slice().reverse().map((l,i)=><p key={i}>{l.day} · {l.kind} {l.start} {l.end} {l.method} · {money(l.amount)} {l.enteredBy&&' · '+l.enteredBy}</p>)}</details>;
       })}
     </>}
-    {book.lines.map((l,index)=>l.day===day&&options.includes(l.kind)&&<div className="cb-row" key={index}>{l.kind} {l.name} {l.start} {l.end} {l.method} · {money(l.amount)}
+    {book.lines.map((l,index)=>l.day===day&&options.includes(l.kind)&&<div className="cb-row" key={index}>{l.kind} {l.name} {l.start} {l.end} {l.method} · {money(l.amount)} {l.enteredBy&&' · '+l.enteredBy}
       {l.voided?'İptal':owner&&<button onClick={()=>confirm('Bu kayıt geri alınsın mı?')&&load({action:'undo',index})}>Geri al</button>}</div>)}
   </>;
 }

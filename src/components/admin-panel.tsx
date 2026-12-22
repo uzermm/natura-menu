@@ -12,6 +12,8 @@ import { Switch } from './ui/switch';
 import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle } from './ui/dialog';
 import {Users} from './users';
 import {OnlineWorkspace} from './online-workspace';
+import {QuickEntry} from './quick-entry';
+import {tillAccess} from '@/lib/quick-options';
 import {AdminSidebar} from './admin-sidebar';
 import {panelSections} from '@/lib/panel-access';
 import {ConnectionDock} from './connection-dock';
@@ -37,8 +39,8 @@ import { thumbnail,type Category,type Item,type Settings,type WaiterCall } from 
 type State={categories:Category[];settings:Settings;calls:WaiterCall[]};
 const OrganizationsPanel=dynamic(()=>import('./organizations-panel').then(module=>module.OrganizationsPanel),{loading:()=> <p className="p-4 text-sm text-slate-500">Organizasyonlar yükleniyor…</p>});
 const ManagementWorkspace=dynamic(()=>import('./management-workspace'),{loading:()=> <p role="status">Yükleniyor…</p>});
-type Page='aiManager'|'management'|'organizations'|'onlineOrders'|'onlineReviews'|'accounts'|'summary'|'pos'|'quick'|'menu'|'settings';
-const links=[{id:'onlineOrders',label:'Online',icon:Truck},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'organizations',label:'Organizasyonlar',icon:CalendarDays},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'summary',label:'Adisyonlar',icon:Banknote},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'aiManager',label:'AI Manager',icon:ChartColumn},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
+type Page='spending'|'aiManager'|'management'|'organizations'|'onlineOrders'|'onlineReviews'|'accounts'|'summary'|'pos'|'quick'|'menu'|'settings';
+const links=[{id:'onlineOrders',label:'Online',icon:Truck},{id:'pos',label:'Masalar',icon:UtensilsCrossed},{id:'quick',label:'Hızlı Sipariş',icon:ShoppingBag},{id:'organizations',label:'Organizasyonlar',icon:CalendarDays},{id:'accounts',label:'Cari hesaplar',icon:Wallet},{id:'summary',label:'Adisyonlar',icon:Banknote},{id:'spending',label:'Hızlı Giriş',icon:Wallet},{id:'onlineReviews',label:'Yorumlar',icon:MessageSquare},{id:'menu',label:'Menü yönetimi',icon:Layers},{id:'aiManager',label:'AI Manager',icon:ChartColumn},{id:'settings',label:'Ayarlar',icon:Settings2}] as const;
 const cents=(value:string)=>Math.round(Number(value.replace(',','.'))*100);
 const tryAmount=(value:number)=>(value/100).toString();
 function blankItem(category_id:string,position:number):Item{return {id:'',category_id,name:'',description:'',price:0,image_url:'',image_generated:false,display_order:position,is_active:true,sold_out:false,featured:false,allergens:[],allergens_verified:false,tags:[],variants:[],original_price:null};}
@@ -46,7 +48,8 @@ function blankItem(category_id:string,position:number):Item{return {id:'',catego
 export default function AdminPanel({initial,operator,canCloseDay}:{initial:State;operator:Operator;canCloseDay?:boolean}){
  setDraftOwner(operator.id);
  const onlineOnly=operator.role==='kitchen';
- const allowedLinks=links.filter(link=>link.id==='aiManager'
+ const mayEnter=Boolean((canCloseDay&&operator.id==='admin'&&operator.role==='admin')||tillAccess(operator));
+ const allowedLinks=links.filter(link=>link.id==='spending'?mayEnter:link.id==='aiManager'
    ? canCloseDay && operator.role==='admin'
    : panelSections(operator.role).includes(link.id));
  const [mobileMenuOpen,setMobileMenuOpen]=useState(false);const menuToggle=useRef<HTMLButtonElement>(null),sidebarElement=useRef<HTMLElement>(null);
@@ -104,6 +107,7 @@ export default function AdminPanel({initial,operator,canCloseDay}:{initial:State
        url.searchParams.set('section',next);
        history.replaceState(null,'',url);
      }}/>}
+   {page==='spending'&&mayEnter&&<QuickEntry/>}
    {page==='organizations'&&(operator.role==='admin'||operator.role==='cashier')&&<OrganizationsPanel onOpenTicket={id=>{setOrganizationTicket(id);setPage('pos');const url=new URL(location.href);url.searchParams.set('section','pos');history.replaceState(null,'',url);}} categories={state.categories} isAdmin={operator.role==='admin'}/>}
    {page==='menu'&&<AdminMenuManager categories={state.categories} busy={busy} onEditCategory={setEditingCategory} onDeleteCategory={c=>requestDelete('categories',c.id,c.name)} onAddItem={c=>setEditingItem(blankItem(c.id,Math.max(-1,...c.items.map(i=>i.display_order))+1))} onEditItem={setEditingItem} onDeleteItem={i=>requestDelete('items',i.id,i.name)} onToggleCategory={c=>run(async()=>{await api('/api/admin/categories',{...c,qr_visible:c.qr_visible===false});await reload();})} onToggleItem={i=>run(async()=>{await api('/api/admin/items',{...i,qr_visible:i.qr_visible===false});await reload();})} onMoveCategory={(id,direction)=>reorder('categories',id,direction)} onMoveItem={(i,direction)=>reorder('items',i.id,direction,i.category_id)} onBulkPrices={id=>{setCategoryFilter(id);setBulkOpen(true);}}/>}
 

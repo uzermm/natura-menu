@@ -6,7 +6,7 @@ import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
 
 type Payment={method?:string;index:number;amount:number;day:string;voided?:boolean};
-type Expense={day:string;category:string;amount:number;note:string;method:string;voided?:boolean};
+type Expense={enteredBy?:string;requestId?:string;day:string;category:string;amount:number;note:string;method:string;voided?:boolean};
 export type Book={lines:Line[];expenses:Expense[];revision:number;rows:{day?:string;due?:string;voided?:boolean;name:string;amount:number;paid:number}[];payments:Payment[]};
 export function readBook(d:DatabaseSync):Book{
   const book:Book={lines:[],expenses:[],revision:0,rows:[],payments:[]};
@@ -35,7 +35,7 @@ export function readBook(d:DatabaseSync):Book{
   }
   return book;
 }
-export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:string;unit?:string;pause?:string;due?:string;revision:number;action:string;category?:string;note?:string;method?:string;text?:string;index:number;day?:string;amount?:string}){
+export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:string;unit?:string;pause?:string;due?:string;revision:number;action:string;category?:string;note?:string;method?:string;text?:string;index:number;day?:string;amount?:string},meta?:{enteredBy:string;requestId:string}){
   const book=readBook(d);
   if(book.revision!==input.revision)return false;
   let event;
@@ -69,7 +69,7 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
     if(!day||typeof day!=='string'||!validDay(day)||!kind||amount===null||(!amount&&kind!=='Sayım')||
       (!name&&kind!=='Sayım')||name.length>120)return false;
     const method=input.method??'';
-    const line:Line={kind,name,amount,day,method};
+    const line:Line={...meta,kind,name,amount,day,method};
     if(kind==='Vadeli'){
       if(typeof due!=='string'||!/^20\d\d-\d\d-\d\d$/.test(due)||due<day||!Number.isFinite(Date.parse(due))||
         new Date(due).toISOString().slice(0,10)!==due||book.rows.some(r=>!r.voided&&r.name===name&&r.day===day&&r.amount===amount))return false;
@@ -94,7 +94,7 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
     const amount=typeof input.amount==='string'&&cents(input.amount);
     if(!amount||typeof day!=='string'||!validDay(day)||typeof category!=='string'||!category.trim()||category.length>50||
       typeof note!=='string'||note.length>200||typeof method!=='string'||!['Nakit','Kart','Banka'].includes(method))return false;
-    event={expense:{category,note,method,day,amount}};
+    event={expense:{...meta,category,note,method,day,amount}};
   }else if(input.action==='reverse'){
     const e=book.expenses[input.index];
     if(!Number.isSafeInteger(input.index)||!e||e.voided)return false;

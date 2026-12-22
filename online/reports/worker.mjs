@@ -29,7 +29,7 @@ async function run(){
  requireKey();
  const to=todayTR(),from=new Date(Date.parse(to)-29*86400000).toISOString().slice(0,10);
  function report(view){
-  const r=readReport({from,to,view,source:'all',page:1,limit:50000,q:'',category:''});
+  const r=readReport({estimate:true,from,to,view,source:'all',page:1,limit:50000,q:'',category:''});
   if(r.rows.length!==r.total)throw Error();
   return r;
  }

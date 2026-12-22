@@ -25,7 +25,11 @@ export function menuPage(d,q){
 }
 const blank=()=>({count:0,quantity:0,gross:0,discount:0,after_discount:0,refund:0,net:0});
 const amountKeys=['quantity','gross','discount','after_discount','refund','net'];
-function sum(target,row){target.count+=row.count;for(const key of amountKeys)target[key]=target[key]===null||row[key]===null?null:target[key]+row[key];return target;}
+function sum(target,row){
+ if('panelDiscount' in target){
+  target.panelDiscount=target.panelDiscount==null||row.panelDiscount==null?null:target.panelDiscount+row.panelDiscount;
+ }
+ target.count+=row.count;for(const key of amountKeys)target[key]=target[key]===null||row[key]===null?null:target[key]+row[key];return target;}
 export function cafeFacts(d,start,end){
  const params=[start,end],scope="t.status='closed' AND t.merged_into IS NULL AND t.closed_at>=? AND t.closed_at<?";
  const count=Number(d.prepare('SELECT COUNT(*) AS n FROM pos_tickets t WHERE '+scope).get(...params).n);if(count>50000)throw Error('RANGE_TOO_LARGE');
@@ -43,12 +47,12 @@ export function cafeFacts(d,start,end){
  }
  return {tickets,products};
 }
-export function onlineFacts(orders,start,end){
+export function onlineFacts(orders,start,end,estimate=false){
  const tickets=[],products=[];for(const o of new Map(orders.filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o])).values()){
   if(o.test||o.status!=='Delivered'||!day(o.createdAt))continue;const at=new Date(o.createdAt).toISOString();if(at<start||at>=end)continue;
   const raw=orderTotals(o),discountKnown=o.discounts?.version===1&&!raw.partial&&!raw.invalid,channel='ONLINE:'+String(o.accountId||'')+':'+String(o.storeId||''),branch_name=String(o.restaurant||'Restoran bilgisi yok'),gross=cents(raw.gross),discount=discountKnown?cents(raw.discount):null;
   const quantities=(o.items||[]).map(l=>integer(l.quantity)),quantity=!quantities.length||quantities.some(q=>q===null)?null:quantities.reduce((a,b)=>a+b,0);
-  tickets.push({date:day(o.createdAt),hour:hour(o.createdAt),channel,branch_name,count:1,quantity,gross,discount,after_discount:discountKnown?cents(raw.net):null,refund:null,net:null});
+  tickets.push({...(estimate?{panelDiscount:!raw.invalid&&Array.isArray(o.discounts?.entries)&&o.discounts.entries.every(e=>[e.total,e.seller,e.trendyol].some(v=>v!=null&&v!==''&&Number.isFinite(Number(v))))?cents(raw.discount):null}:{}),date:day(o.createdAt),hour:hour(o.createdAt),channel,branch_name,count:1,quantity,gross,discount,after_discount:discountKnown?cents(raw.net):null,refund:null,net:null});
   for(const l of o.items||[]){const qty=integer(l.quantity),price=typeof l.unitPrice==='string'&&l.unitPrice.trim()?Number(l.unitPrice):l.unitPrice,unit=cents(price),extra=!!(l.modifiers?.length||l.options?.length||l.extras?.length),value=qty===null||unit===null||extra?null:qty*unit;products.push({product_id:null,name:String(l.name||'Ürün'),variant:'',channel,branch_name,quantity:qty,gross:value,discount:null,after_discount:null,refund:null,net:null,count:1,quality:'ONLINE_PRODUCT_ID_AND_NET_UNAVAILABLE'});}
  }
  return {tickets,products};
@@ -80,7 +84,7 @@ export function readReport(q,env=process.env){
   else{
    const start=new Date(q.from+'T00:00:00+03:00').toISOString(),end=new Date(Date.parse(q.to+'T00:00:00+03:00')+86400000).toISOString();
    if(q.source==='online'&&!onlineAvailable)throw Error('ONLINE_MISSING');
-   const cafeData=q.source==='online'?{tickets:[],products:[]}:cafeFacts(cafe,start,end),onlineData=q.source==='cafe'?{tickets:[],products:[]}:onlineFacts(onlineOrders,start,end);
+   const cafeData=q.source==='online'?{tickets:[],products:[]}:cafeFacts(cafe,start,end),onlineData=q.source==='cafe'?{tickets:[],products:[]}:onlineFacts(onlineOrders,start,end,q.estimate===true);
    const tickets=[...cafeData.tickets,...onlineData.tickets],products=[...cafeData.products,...onlineData.products];
    const rows=groupFacts(q.view==='products'?products:tickets,q.view),summary=tickets.length?tickets.reduce(sum,blank()):null;
    if(q.source==='all'&&!onlineAvailable&&summary)for(const k of ['count',...amountKeys])summary[k]=null;

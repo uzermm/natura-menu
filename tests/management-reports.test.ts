@@ -31,6 +31,6 @@ test('online estimate uses discounted sales only',()=>{
 
 test('panel estimate is labelled separately when the discount breakdown is partial',()=>{
  const daily={rows:[{channel:'ONLINE:1',gross:593800,panelDiscount:162500}],warnings:[],coverage:{online:{},cafe:{}}};
- const data=tables({daily,hourly:daily,products:{rows:[]},menu:{rows:[]},events:[],entries:[],book:{lines:[],rows:[],expenses:[],payments:[]}});
+ const data=tables({from:"2026-12-22",to:"2026-12-22",flow,daily,hourly:daily,products:{rows:[]},menu:{rows:[]},events:[],entries:[],book:{lines:[],rows:[],expenses:[],payments:[]}});
  assert.deepEqual(data[1][0].slice(-3),[2674.06,1625,'Panel tahmini · indirim detayı eksik']);
 });

@@ -88,5 +88,15 @@ test('management tools share the admin shell',async({page,context})=>{
  await expect(add).toHaveCount(0);
  await page.getByRole('button',{name:'Kasa hareketleri'}).click();
  await expect(page.getByText('Beklenen kasa',{exact:false}).first()).toBeVisible();
+ const report=page.getByRole('region',{name:'Ödeme dökümü'});
+ await expect(report.getByLabel('Başlangıç tarihi')).toHaveValue(day);
+ await expect(report.getByLabel('Bitiş tarihi')).toHaveValue(day);
+ await expect(report).toContainText('PuantajDemo');
+ await expect(report).toContainText('Gıda');
+ await report.getByLabel('Başlangıç tarihi').fill('2000-01-01');
+ await report.getByLabel('Bitiş tarihi').fill('2000-01-01');
+ await expect(report).toContainText('Bu aralıkta kayıt yok');
+ await report.getByRole('button',{name:'Bugün'}).click();
+ await expect(report).toContainText('PuantajDemo');
  expect(context.pages()).toHaveLength(1);
 });

@@ -33,6 +33,36 @@ test('management tools share the admin shell',async({page,context})=>{
  await expect(page.locator('.closebook h1').first()).toHaveText('Finans');
  const activate=page.getByRole('button',{name:'Özel kapanışı etkinleştir'});
  if(await activate.isVisible())await activate.click();
+ const headers={Origin:origin};
+ const password=crypto.randomUUID();
+ const user={name:'Kasa',username:'kasa',role:'cashier',is_active:true,password};
+ expect((await page.request.post('/api/admin/users',{headers,data:user})).ok()).toBeTruthy();
+ const book=await (await page.request.get('/api/ai-manager/debts')).json();
+ const day=(await (await page.request.get('/api/quick-entry')).json()).day;
+ expect((await page.request.post('/api/ai-manager/debts',{headers,data:{action:'rates',revision:book.revision,day,text:'PuantajDemo',unit:'Saat',amount:'100'}})).ok()).toBeTruthy();
+ const till=await context.browser()!.newContext({baseURL:origin});
+ try{
+  const kiosk=await till.newPage();
+  expect((await kiosk.request.post('/api/auth/login',{headers,data:{username:user.username,password}})).ok()).toBeTruthy();
+  expect((await kiosk.request.get('/api/ai-manager/debts')).status()).toBe(403);
+  expect((await kiosk.request.post('/api/ai-manager/debts',{headers,data:{action:'undo',index:0}})).status()).toBe(403);
+  const options=await (await kiosk.request.get('/api/quick-entry')).json();
+  expect(Object.keys(options).sort()).toEqual(['day','names']);
+  await kiosk.goto('/admin');
+  await kiosk.getByRole('button',{name:'Hızlı Giriş',exact:true}).first().click();
+  await expect(kiosk.getByRole('button',{name:'AI Manager'})).toHaveCount(0);
+  kiosk.on('dialog',d=>d.accept());
+  for(const [section,item,amount] of [['Harcama','Gıda','86,25'],['Personel ücreti','PuantajDemo','650']]){
+   await kiosk.getByRole('button',{name:section,exact:true}).click();
+   await kiosk.getByRole('button',{name:item,exact:true}).click();
+   await kiosk.getByLabel('Tutar (TL)',{exact:true}).fill(amount);
+   await kiosk.getByRole('button',{name:/^(Harcamayı|Ücreti) kaydet/}).click();
+   await expect(kiosk.getByText('Kaydedildi · '+item,{exact:false})).toBeVisible();
+  }
+  const updated=await (await page.request.get('/api/ai-manager/debts')).json();
+  expect(updated.expenses.at(-1)).toMatchObject({enteredBy:'kasa',amount:8625});
+  expect(updated.lines.at(-1)).toMatchObject({enteredBy:'kasa',kind:'Günlük ücret',amount:65000});
+ }finally{await till.close()}
  const add=page.getByRole('button',{name:'Hareket ekle'});
  await expect(add).toBeVisible();
  await page.getByLabel('Online (TL)',{exact:true}).fill('123,45');

@@ -27,3 +27,22 @@ test('dated staff rates, advances and immutable earned amounts',()=>{
   assert.equal(flow(book,[],day).expenses,10000);
   db.close();
 });
+
+test('direct daily pay without hours is expensed once and reversible',()=>{
+ process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+ const db=new DatabaseSync(':memory:');
+ const day='2025-04-01';
+ const pay={day,index:0,revision:0,action:'line',kind:'Günlük ücret',note:'Test',amount:'600',method:'Nakit'};
+ assert.ok(!record(db,{...pay,method:''}));
+ assert.ok(record(db,pay));
+ assert.ok(!record(db,pay));
+ const summary=()=>flow(readBook(db),[],day);
+ assert.equal(summary().expenses,60000);
+ assert.equal(summary().cashOut,60000);
+ assert.ok(record(db,{...pay,revision:1,action:'undo'}));
+ assert.equal(summary().expenses,0);
+ assert.ok(record(db,{...pay,method:'Banka',revision:2}));
+ assert.equal(summary().cashOut,0);
+ assert.equal(summary().expenses,60000);
+ db.close();
+});

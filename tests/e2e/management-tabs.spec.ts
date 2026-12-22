@@ -39,7 +39,7 @@ test('management tools share the admin shell',async({page,context})=>{
  expect((await page.request.post('/api/admin/users',{headers,data:user})).ok()).toBeTruthy();
  const book=await (await page.request.get('/api/ai-manager/debts')).json();
  const day=(await (await page.request.get('/api/quick-entry')).json()).day;
- expect((await page.request.post('/api/ai-manager/debts',{headers,data:{action:'rates',revision:book.revision,day,text:'PuantajDemo',unit:'Saat',amount:'100'}})).ok()).toBeTruthy();
+ expect((await page.request.post('/api/ai-manager/debts',{headers,data:{action:'staff',revision:book.revision,day,note:'PuantajDemo'}})).ok()).toBeTruthy();
  const till=await context.browser()!.newContext({baseURL:origin});
  try{
   const kiosk=await till.newPage();
@@ -61,7 +61,7 @@ test('management tools share the admin shell',async({page,context})=>{
   }
   const updated=await (await page.request.get('/api/ai-manager/debts')).json();
   expect(updated.expenses.at(-1)).toMatchObject({enteredBy:'kasa',amount:8625});
-  expect(updated.lines.at(-1)).toMatchObject({enteredBy:'kasa',kind:'Günlük ücret',amount:65000});
+  expect(updated.lines.at(-1)).toMatchObject({enteredBy:'kasa',kind:'Ücret',amount:65000});
  }finally{await till.close()}
  const add=page.getByRole('button',{name:'Hareket ekle'});
  await expect(add).toBeVisible();

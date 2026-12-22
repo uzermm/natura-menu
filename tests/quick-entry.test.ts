@@ -32,3 +32,10 @@ test('limited input, private totals and safe retry',()=>{
  assert.equal(flow(b,[],day).cashOut,50000);
  db.close();
 });
+
+test('prior wages group by day without paying a shift twice',async()=>{
+ const {wageHistory}=await import('../src/lib/finance-flow.ts');
+ const base={name:'Demo',day:'2026-01-10',amount:50000,method:'Nakit'};
+ const rows=wageHistory([{...base,kind:'Mesai'},{...base,kind:'Ücret'},{...base,kind:'Ücret',voided:true},{...base,day:'2026-01-09',kind:'Mesai'}]);
+ assert.deepEqual(rows.map(r=>[r.paid,r.earned]),[[50000,50000],[0,50000]]);
+});

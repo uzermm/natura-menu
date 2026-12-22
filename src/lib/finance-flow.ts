@@ -41,3 +41,17 @@ export function rateOn(lines:Line[],name:string,day:string){
 export function earnings(unit:string,rate:number,n:number){
   return n>0?(unit==='Gün'?rate:Math.round(rate*n/60)):0;
 }
+
+export function wageHistory(lines:Line[]){
+ const groups=new Map<string,{name:string;day:string;paid:number;earned:number;items:{index:number;line:Line}[]}>();
+ lines.forEach((l,index)=>{
+  if(l.voided||!['Mesai','Ücret','Günlük ücret','Avans'].includes(l.kind))return;
+  const key=l.day+'|'+staffKey(l.name);
+  const group=groups.get(key)??{name:l.name,day:l.day,paid:0,earned:0,items:[] as {index:number;line:Line}[]};
+  if(l.kind==='Mesai')group.earned+=l.amount;
+  else group.paid+=l.amount;
+  group.items.push({index,line:l});
+  groups.set(key,group);
+ });
+ return [...groups.values()].sort((a,b)=>b.day.localeCompare(a.day));
+}

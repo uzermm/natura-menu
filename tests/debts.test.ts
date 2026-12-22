@@ -45,3 +45,17 @@ test('credit, paid wages, advances and drawer transfers stay separate',async()=>
  assert.equal(s.debts,10000);
  db.close();
 });
+
+test('expense correction keeps amount and method and rejects stale changes',()=>{
+ process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+ const d=new DatabaseSync(':memory:');
+ const original={action:'expense',index:0,revision:0,day:'2020-01-02',category:'Diğer',method:'Banka',amount:'25',note:''};
+ assert.ok(record(d,original));
+ const edit={...original,action:'correctExpense',day:'2020-01-01',category:'Etkinlik',revision:1,method:'Kart',amount:'90'};
+ assert.ok(record(d,edit));
+ assert.ok(!record(d,edit));
+ const rows=readBook(d).expenses;
+ assert.ok(rows[0].voided);
+ assert.deepEqual(rows.filter(r=>!r.voided),[{day:edit.day,category:'Etkinlik',amount:2500,method:'Banka',note:''}]);
+ d.close();
+});

@@ -94,6 +94,19 @@ export function Journal({today,book,day,mode,owner,load}:{today:string;book:Ledg
         {rows.map(r=><div className="cb-row" key={r.action+r.index}>
           <span>{r.day.split('-').reverse().join('.')} · {r.label} · {r.method} {r.enteredBy&&' · '+r.enteredBy}</span>
           <strong>{money(r.amount)}</strong>
+          {owner&&!r.voided&&'category' in r&&<details><summary>Gideri düzelt</summary>
+           <form onSubmit={e=>{
+            e.preventDefault();
+            const data=Object.fromEntries(new FormData(e.currentTarget));
+            if(confirm(r.day+' → '+data.day+' · '+data.category+' · '+money(r.amount)+' · '+r.method+' olarak düzeltilecek. Onaylıyor musunuz?'))
+             load({...data,action:'correctExpense',index:r.index});
+           }}>
+            <label>Gider günü<input name="day" type="date" required min="2000-01-01" max={today} defaultValue={r.day}/></label>
+            <label>Gider kategorisi<input name="category" required maxLength={50} defaultValue={r.category}/></label>
+            <label>Gider açıklaması<input name="note" maxLength={200} defaultValue={r.note}/></label>
+            <button type="submit">Gider düzeltmesini kaydet</button>
+           </form>
+          </details>}
           {r.voided?'İptal':owner&&<button type="button" onClick={()=>confirm(r.day+' · '+r.label+' · '+money(r.amount)+' geri alınsın mı?')&&load({action:r.action,index:r.index})}>Geri al</button>}
         </div>)}
       </>}

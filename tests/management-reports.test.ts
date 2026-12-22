@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {flow} from '../src/lib/finance-flow.ts';
 // @ts-ignore native Node module
-import {tables,requests,privateOnly} from '../online/reports/model.mjs';
+import {payout,tables,requests,privateOnly} from '../online/reports/model.mjs';
 
 test('reports fail closed for broader sharing',()=>{
  const permissions=[{type:'user',role:'owner',emailAddress:'other@example.org'},{type:'user',role:'writer',emailAddress:'svc'}];
@@ -20,4 +20,17 @@ test('reports omit personal details, voids and unknown amounts and never send fo
  const batch=JSON.stringify(requests(values));
  assert.ok(!batch.includes('SECRET')&&!batch.includes('formulaValue'));
  assert.ok(batch.includes('"stringValue":"=1+2"'));
+});
+
+test('online estimate uses discounted sales only',()=>{
+ const sale={channel:'ONLINE:1',gross:10000,discount:2000,after_discount:8000};
+ assert.equal(payout(sale),49.6);
+ assert.equal(payout({...sale,discount:null}),null);
+ assert.equal(payout({...sale,channel:'CAFE_TABLE'}),null);
+});
+
+test('panel estimate is labelled separately when the discount breakdown is partial',()=>{
+ const daily={rows:[{channel:'ONLINE:1',gross:593800,panelDiscount:162500}],warnings:[],coverage:{online:{},cafe:{}}};
+ const data=tables({from:"2026-12-22",to:"2026-12-22",flow,daily,hourly:daily,products:{rows:[]},menu:{rows:[]},events:[],entries:[],book:{lines:[],rows:[],expenses:[],payments:[]}});
+ assert.deepEqual(data[1][0].slice(-3),[2674.06,1625,'Panel tahmini · indirim detayı eksik']);
 });

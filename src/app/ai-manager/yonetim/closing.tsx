@@ -1,4 +1,5 @@
 'use client';
+import {Reports} from './reports';
 import {Finance} from './finance';
 import {useState} from 'react';
 import {useRouter} from 'next/navigation';
@@ -102,5 +103,6 @@ export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;o
       <span>{r.action==='add'?'Hareket +'+money(r.cash+r.card+(r.meal??0)+(r.online??0)-(entries[i+1]?.cash??0)-(entries[i+1]?.card??0)-(entries[i+1]?.meal??0)-(entries[i+1]?.online??0)):r.action==='adjust'?'Düzeltme':'Kapanış'} · {r.note} · #{r.revision} · {new Date(r.stamp).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</span>
       <span>Birikimli · Nakit {money(r.cash)}</span><span>Kart {money(r.card)}</span><span>Online {fmt(r.online??null)}</span><span>Yemek Kartı {fmt(r.meal??null)}</span></div>)}</section>}
     </Finance>
+    {owner&&<Reports/>}
   </div>;
 }

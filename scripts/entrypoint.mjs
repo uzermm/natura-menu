@@ -17,3 +17,8 @@ if(process.env.NATURA_CALENDAR_ENABLED==='1')try{
   startCalendar();
 }catch{console.warn('Takvim başlatılamadı. POS çalışmaya devam ediyor.');}
 await import('../server.js');
+
+if(process.env.NATURA_CALENDAR_KEY_FILE)try{
+ const {startReports}=await import('../online/reports/schedule.mjs');
+ startReports();
+}catch{console.warn('Yönetim raporları devre dışı.')}

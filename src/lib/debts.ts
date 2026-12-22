@@ -48,9 +48,14 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
       if(!r?.day||r.paid||r.voided)return false;
       event={drop:i};
     }else{
-      if(!book.lines[i]||book.lines[i].voided||book.lines[i].kind==='Tarife')return false;
+      if(!book.lines[i]||book.lines[i].voided||['Personel','Tarife'].includes(book.lines[i].kind))return false;
       event={undo:i};
     }
+  }else if(input.action==='staff'){
+    if(typeof input.note!=='string'||typeof input.day!=='string'||!validDay(input.day))return false;
+    const name=input.note.trim().replace(/\s+/g,' ');
+    if(!name||name.length>120||name.includes(',')||book.lines.some(l=>!l.voided&&['Personel','Tarife'].includes(l.kind)&&staffKey(l.name)===staffKey(name)))return false;
+    event={line:{name,day:input.day,kind:'Personel',amount:0,method:''}};
   }else if(input.action==='rates'){
     const {day,unit,text}=input;
     const amount=typeof input.amount==='string'?cents(input.amount):null;

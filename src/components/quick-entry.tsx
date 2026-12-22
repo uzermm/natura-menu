@@ -56,13 +56,13 @@ export function QuickEntry(){
      <button key={label} type="button" className={tile(pay===!!i)} aria-pressed={pay===!!i} onClick={()=>{if(pay!==!!i){reset();setPay(!!i)}}}>{label}</button>)}</div>
     <div className="grid grid-cols-3 gap-2">{(pay?options.names:categories).map(n=>
      <button type="button" key={n} className={tile(n===choice)} aria-pressed={choice===n} onClick={()=>{choose(n);say('');field.current?.focus()}}>{n}</button>)}</div>
-    {pay&&!options.names.length&&<p>Personel listesi boş. İşletme sahibi Personel ve puantaj bölümünden isim ekleyebilir.</p>}
+    {pay&&!options.names.length&&<p>Personel listesi boş. İşletme sahibi Ücret bölümünden isim ekleyebilir.</p>}
     <label className="block text-sm font-medium">Tutar (TL)
      <input ref={field} className="mt-1 w-full rounded-xl border p-3 text-2xl font-bold" placeholder="0,00" inputMode="decimal" required value={amount} onChange={e=>setAmount(e.target.value)}/></label>
     {amount&&!value&&<p role="alert">Pozitif bir tutar yazın. Örnek 250,50</p>}
     <div className="grid grid-cols-3 gap-2">{methods.map(m=><button type="button" key={m} className={tile(method===m)} aria-pressed={method===m} onClick={()=>setMethod(m)}>{m}</button>)}</div>
     {!pay&&<input className="w-full rounded-xl border p-3" aria-label="Açıklama" placeholder="Firma veya fiş no (isteğe bağlı)" maxLength={200} value={note} onChange={e=>setNote(e.target.value)}/>}
-    {pay&&<p className="text-sm text-stone-600">Günlük ödeme için kullanın. Aynı ücreti puantaja tekrar girmeyin.</p>}
+    {pay&&<p className="text-sm text-stone-600">Ödeme doğrudan giderlere eklenir.</p>}
     <button type="submit" disabled={!choice||!value||busy} className="w-full rounded-xl bg-emerald-900 p-4 font-semibold text-white disabled:opacity-50">{busy?'Kaydediliyor…':(pay?'Ücreti kaydet':'Harcamayı kaydet')+(value?' · '+money(value):'')}</button>
    </fieldset>
   </form>}

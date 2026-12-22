@@ -35,7 +35,7 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
   const sum=(date:string)=>book?flow(book,book.entries,date).expenses:0;
   return <>
     <nav className="fin-tabs" aria-label="Finans bölümleri">
-      {['Kasa girişi','Kasa hareketleri','Alışveriş ve giderler','Vadeli alışlar','Devreden borçlar','Personel ve puantaj','Özet'].map(m=>
+      {['Kasa girişi','Kasa hareketleri','Alışveriş ve giderler','Vadeli alışlar','Devreden borçlar','Ücret','Özet'].map(m=>
         <button type="button" disabled={busy} key={m} aria-pressed={mode===m}
           onClick={()=>{select(m);if(m!=='Kasa girişi')load();}}>{m}</button>)}
     </nav>
@@ -48,7 +48,7 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
       {mode!=='Devreden borçlar'&&<label className="cb-date">Tarih<input type="date" required min="2000-01-01" max={today} value={day} onChange={e=>{
         const v=e.target.value;if(e.target.validity.valid){setDay(v);set(undefined);load(undefined,v);}
       }}/></label>}
-      {book&&['Özet','Kasa hareketleri','Personel ve puantaj','Vadeli alışlar'].includes(mode)&&<Journal key={mode+day} book={book} day={day} mode={mode} owner={owner} load={load}/>}
+      {book&&['Özet','Kasa hareketleri','Ücret','Vadeli alışlar'].includes(mode)&&<Journal key={mode+day} book={book} day={day} mode={mode} owner={owner} load={load}/>}
       {book&&(mode==='Devreden borçlar'||mode==='Vadeli alışlar')&&<>
 
         <div className="fin-summary"><div>Başlangıç<strong>{money(total)}</strong></div><div>Ödenen<strong>{money(paid)}</strong></div><div>Kapanan<strong>{rows.filter(r=>r.paid===r.amount).length} / {rows.length}</strong></div></div>
@@ -73,7 +73,7 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
         </details>}
       </>}
       {book&&mode==='Alışveriş ve giderler'&&<>
-        <p>Ücret ve avanslar için Personel ve puantajı kullanın. Eski borçları borç ekranından düşün.</p>
+        <p>Personel ödemeleri için Ücret sekmesini kullanın. Eski borçları borç ekranından düşün.</p>
         <div className="cb-total">Gün {money(sum(day))} · Ay {money(sum(day.slice(0,7)))}</div>
         {owner&&<form key={book.expenses.length} onSubmit={e=>{
           e.preventDefault();const f=new FormData(e.currentTarget);
@@ -85,7 +85,7 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
           <label>Toplam (TL)<input required inputMode="decimal" name="amount"/></label>
           <label>Firma, belge no veya ürün (isteğe bağlı)<input name="note" maxLength={200}/></label></div>
           <button className="cb-save">Gideri kaydet</button></form>}
-        {book.lines.map((l,i)=>l.day===day&&!l.voided&&['Günlük ücret','Ücret','Avans'].includes(l.kind)&&<div className="cb-row" key={'staff'+i}>{l.kind} · {l.name} · {l.method} · {money(l.amount)} (Puantaj) {l.enteredBy&&" · "+l.enteredBy}</div>)}
+        {book.lines.map((l,i)=>l.day===day&&!l.voided&&['Günlük ücret','Ücret','Avans'].includes(l.kind)&&<div className="cb-row" key={'staff'+i}>Ücret · {l.name} · {l.method} · {money(l.amount)} {l.enteredBy&&" · "+l.enteredBy}</div>)}
         {expenses.map((e,i)=>e.day===day&&<div className="cb-row" key={i}>{e.category} · {e.method} · {e.note} {e.enteredBy&&' · '+e.enteredBy} <strong>{money(e.amount)}</strong>
           {e.voided?'İptal':owner&&<button onClick={()=>confirm('Gider kaydı geri alınsın mı?')&&load({action:'reverse',index:i})}>Kaydı geri al</button>}</div>)}
       </>}

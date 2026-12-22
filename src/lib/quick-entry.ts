@@ -7,7 +7,7 @@ import {categories,methods} from './quick-options.ts';
 
 export function quickOptions(book:Book,day:string){
  const names=new Map<string,string>();
- for(const l of book.lines)if(!l.voided&&l.kind==='Tarife'&&l.day<=day)names.set(staffKey(l.name),l.name);
+ for(const l of book.lines)if(!l.voided&&['Tarife','Personel'].includes(l.kind)&&l.day<=day)names.set(staffKey(l.name),l.name);
  return {day,names:[...names.values()].sort((a,b)=>a.localeCompare(b,'tr'))};
 }
 export function quickSave(d:DatabaseSync,raw:unknown,actor:string){
@@ -30,6 +30,6 @@ export function quickSave(d:DatabaseSync,raw:unknown,actor:string){
  if(type==='expense'&&categories.includes(choice))
   return record(d,{...base,action:'expense',category:choice,note:note.trim()},meta);
  if(type==='pay'&&note===''&&quickOptions(book,day).names.includes(choice))
-  return record(d,{...base,action:'line',kind:'Günlük ücret',note:choice},meta);
+  return record(d,{...base,action:'line',kind:'Ücret',note:choice},meta);
  return false;
 }

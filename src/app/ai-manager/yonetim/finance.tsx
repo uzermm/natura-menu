@@ -29,11 +29,11 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
   }
   let preview:ReturnType<typeof parseRows>=[];
   try{if(text)preview=parseRows(text);}catch{}
-  const rows=(book?.rows??[]).filter(r=>!r.voided&&Boolean(r.day)===(mode==='Vadeli alışlar'));
+  const rows=(book?.rows??[]).filter(r=>!r.voided);
   const total=rows.reduce((a,b)=>a+b.amount,0),paid=rows.reduce((a,b)=>a+b.paid,0);
   return <>
     <nav className="fin-tabs" aria-label="Finans bölümleri">
-      {['Kasa girişi','Kasa hareketleri','Vadeli alışlar','Devreden borçlar','Özet'].map(m=>
+      {['Kasa girişi','Kasa hareketleri','Devreden borçlar','Özet'].map(m=>
         <button type="button" disabled={busy} key={m} aria-pressed={mode===m}
           onClick={()=>{select(m);if(m==='Kasa hareketleri'){setDay(today);set(undefined);load(undefined,today);return;}if(m!=='Kasa girişi')load();}}>{m}</button>)}
     </nav>
@@ -46,14 +46,15 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
       {mode!=='Devreden borçlar'&&<label className="cb-date">{mode==='Kasa hareketleri'?'Kasa günü':'Tarih'}<input type="date" required min="2000-01-01" max={today} value={day} onChange={e=>{
         const v=e.target.value;if(e.target.validity.valid){setDay(v);set(undefined);load(undefined,v);}
       }}/></label>}
-      {book&&['Özet','Kasa hareketleri','Vadeli alışlar'].includes(mode)&&<Journal today={today} key={mode+day} book={book} day={day} mode={mode} owner={owner} load={load}/>}
-      {book&&(mode==='Devreden borçlar'||mode==='Vadeli alışlar')&&<>
+      {book&&['Özet','Kasa hareketleri'].includes(mode)&&<Journal today={today} key={mode+day} book={book} day={day} mode={mode} owner={owner} load={load}/>}
+      {book&&mode==='Devreden borçlar'&&<>
 
         <div className="fin-summary"><div>Başlangıç<strong>{money(total)}</strong></div><div>Ödenen<strong>{money(paid)}</strong></div><div>Kapanan<strong>{rows.filter(r=>r.paid===r.amount).length} / {rows.length}</strong></div></div>
         <div className="cb-total">Kalan <strong>{money(total-paid)}</strong></div>
         {total>0&&<progress style={{width:'100%'}} value={paid} max={total} aria-label="Ödenen pay"/>}
-        <p>Yalnızca gerçekleşmiş ödemeyi kaydedin. Bu işlem para göndermez ve günlük giderlere eklenmez.</p>
-        {book.rows.map((r,index)=>!r.voided&&Boolean(r.day)===(mode==='Vadeli alışlar')&&<details key={index}><summary style={{cursor:'pointer',padding:'10px 0'}}>{r.name} {r.due&&(" · Vade "+r.due+(r.due<today&&r.paid<r.amount?" · Gecikti":""))} · {r.paid===r.amount?'Kapandı':money(r.amount-r.paid)}</summary>
+        {total===paid&&<p role="status">Açık borç yok.</p>}
+        <p>Ödenen borçlar listeden kalkar. Yalnızca gerçekleşmiş ödemeyi kaydedin. Bu işlem para göndermez ve günlük giderlere eklenmez.</p>
+        {book.rows.map((r,index)=>!r.voided&&r.paid<r.amount&&<details key={index}><summary style={{cursor:'pointer',padding:'10px 0'}}>{r.name} {r.due&&(" · Vade "+r.due+(r.due<today&&r.paid<r.amount?" · Gecikti":""))} · {money(r.amount-r.paid)}</summary>
           <p>Başlangıç {money(r.amount)} · Ödenen {money(r.paid)}</p>
           {owner&&!r.day&&<details key={'correct'+book.revision}>
             <summary>Başlangıç borcunu düzelt</summary>
@@ -69,7 +70,7 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
           {r.day&&<p>Alış {r.day} {owner&&!r.paid&&<button onClick={()=>confirm('Vadeli alış iptal edilsin mi?')&&load({action:'drop',index})}>Alışı iptal et</button>}</p>}
           {owner&&r.amount>r.paid&&<form className="cb-date" key={book.revision} onSubmit={e=>{
             e.preventDefault();const f=new FormData(e.currentTarget);
-            if(confirm(r.name+' için '+f.get('amount')+' TL ödeme kaydedilsin mi?'))load({action:'pay',index,...Object.fromEntries(f)});
+            if(confirm(r.name+' için '+f.get('amount')+' TL ödeme kaydedilsin mi? Borç biterse adı listeden kalkar.'))load({action:'pay',index,...Object.fromEntries(f)});
           }}><input aria-label="Ödeme tarihi" name="day" type="date" max={today} defaultValue={today} required/>
           <Method/><input aria-label="Ödenen TL" name="amount" placeholder="Ödenen TL" inputMode="decimal" required/><button>Ödemeyi kaydet</button></form>}
           {book.payments.map((p,i)=>p.index===index&&<p key={i}>{p.day} · {p.method} · {money(p.amount)} {p.voided?'İptal':owner&&<button onClick={()=>confirm('Ödeme kaydı geri alınsın mı?')&&load({action:'cancel',index:i})}>Kaydı geri al</button>}</p>)}

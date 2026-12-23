@@ -12,8 +12,7 @@ export function Journal({today,book,day,mode,owner,load}:{today:string;book:Ledg
   const daily=flow(book,book.entries,day);
   const expected=daily.drawer===null||daily.unknown?null:book.opening+daily.drawer;
 
-  const credit=mode==='Vadeli alışlar';
-  const options=credit?['Vadeli']:['Sayım','Giriş','Çıkış'];
+  const options=['Sayım','Giriş','Çıkış'];
   const [kind,setKind]=useState(options[0]);
   const [from,start]=useState(day);
   const [to,end]=useState(day);
@@ -39,12 +38,6 @@ export function Journal({today,book,day,mode,owner,load}:{today:string;book:Ledg
     })}
     <p>Açık günler dahil kayıtlı tahsilatlar ve ödemeler. Online banka girişleri tahsilata dahildir. Kartların banka valörü, stok maliyeti ve kasa transferleri bu farka dahil değildir. Kâr veya banka bakiyesi olarak kullanmayın.</p>
     <h3>Borç hedefi · 0 TL</h3>
-    {['Devreden','Vadeli'].map((label,i)=>{
-      const rows=book.rows.filter(r=>!r.voided&&Boolean(r.day)===Boolean(i));
-      const total=rows.reduce((a,r)=>a+r.amount,0),paid=rows.reduce((a,r)=>a+r.paid,0);
-      return <div key={label}><p>{label} · Kalan {money(total-paid)} · Ödenen {money(paid)} / {money(total)}</p>
-        {total>0&&<progress style={{width:'100%'}} value={paid} max={total} aria-label={label}/>}</div>;
-    })}
     <div className="cb-total">Güncel toplam borç <strong>{money(book.rows.reduce((a,r)=>r.voided?a:a+r.amount-r.paid,0))}</strong></div>
   </>;
   return <>
@@ -61,23 +54,21 @@ export function Journal({today,book,day,mode,owner,load}:{today:string;book:Ledg
       <p>Beklenen kasa ilk hareketle hesaplanır. Açılış kaydedilene kadar POS ayarı kullanılır. Giriş ve çıkış yalnızca para takviyesi veya çekimi içindir. Kayıtlı gider ve ödemeleri tekrarlamayın. Sayımı değiştirmek için önce eski sayımı geri alın.</p>
       {daily.unknown&&<p role="alert">Ödeme şekli bilinmeyen borç ödemesi var.</p>}
     </>}
-    {credit&&<p>Firma ve belge numarasıyla kaydedin. Peşin giderlere eklemeyin.</p>}
     {owner&&<form key={book.revision+':'+kind} onSubmit={e=>{
       e.preventDefault();
       const data=Object.fromEntries(new FormData(e.currentTarget));
       if(confirm(day+' · '+kind+' · '+(data.note||'')+' · '+data.amount+' TL kaydedilsin mi?'))load({action:'line',kind,day,...data});
     }}>
       <div className="cb-fields">
-        {!credit&&<label>İşlem<select value={kind} onChange={e=>setKind(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select></label>}
-        {kind!=='Sayım'&&<label>{credit?'Firma ve belge no':'Açıklama'}<input name="note" required maxLength={120}/></label>}
-        {credit&&<label>Vade<input type="date" min={day} name="due" required/></label>}
+        <label>İşlem<select value={kind} onChange={e=>setKind(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select></label>
+        {kind!=='Sayım'&&<label>Açıklama<input name="note" required maxLength={120}/></label>}
         <label>Tutar (TL)<input name="amount" inputMode="decimal" required/></label>
       </div>
       <button className="cb-save">{kind} kaydet</button>
     </form>}
     {book.lines.map((l,index)=>l.day===day&&options.includes(l.kind)&&<div className="cb-row" key={index}>{l.kind} {l.name} {l.start} {l.end} {l.method} · {money(l.amount)} {l.enteredBy&&' · '+l.enteredBy}
       {l.voided?'İptal':owner&&<button onClick={()=>confirm('Bu kayıt geri alınsın mı?')&&load({action:'undo',index})}>Geri al</button>}</div>)}
-    {!credit&&<section aria-label="Ödeme dökümü">
+    <section aria-label="Ödeme dökümü">
       <h3>Harcama ve ücret dökümü</h3>
       <div className="cb-date">
         <label>Başlangıç tarihi<input type="date" min="2000-01-01" max={today} value={from} onChange={e=>start(e.target.value)}/></label>
@@ -116,6 +107,6 @@ export function Journal({today,book,day,mode,owner,load}:{today:string;book:Ledg
         <button className="cb-save">İsmi kaydet</button>
        </form>
       </details>}
-    </section>}
+    </section>
   </>;
 }

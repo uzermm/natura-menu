@@ -23,6 +23,12 @@ export function readBook(d:DatabaseSync):Book{
     else if(event.drop!==undefined)book.rows[event.drop].voided=true;
     else if(event.expense)book.expenses.push(event.expense);
     else if(event.reverse!==undefined)book.expenses[event.reverse].voided=true;
+    else if(event.openingCorrection){
+      const {index,before,after}=event.openingCorrection;
+      const row=book.rows[index];
+      if(!row||row.day||row.amount!==before||after<row.paid)throw Error('Borç düzeltmesi doğrulanamadı.');
+      row.amount=after;
+    }
     else if(event.rows)book.rows.push(...event.rows);
     else if(event.cancel!==undefined){
       const p=book.payments[event.cancel];
@@ -100,6 +106,12 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
     if(!amount||typeof day!=='string'||!validDay(day)||typeof category!=='string'||!category.trim()||category.length>50||
       typeof note!=='string'||note.length>200||typeof method!=='string'||!['Nakit','Kart','Banka'].includes(method))return false;
     event={expense:{...meta,category,note,method,day,amount}};
+  }else if(input.action==='correctOpening'){
+    const {index}=input;
+    const row=book.rows[index];
+    const after=typeof input.amount==='string'&&cents(input.amount);
+    if(!Number.isSafeInteger(index)||!row||row.voided||row.day||!after||after<row.paid||after===row.amount)return false;
+    event={rows:[],openingCorrection:{index,before:row.amount,after,stamp:new Date().toISOString()}};
   }else if(input.action==='correctExpense'){
     const {index,day,category,note}=input;
     const old=book.expenses[index];

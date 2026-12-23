@@ -55,6 +55,17 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
         <p>Yalnızca gerçekleşmiş ödemeyi kaydedin. Bu işlem para göndermez ve günlük giderlere eklenmez.</p>
         {book.rows.map((r,index)=>!r.voided&&Boolean(r.day)===(mode==='Vadeli alışlar')&&<details key={index}><summary style={{cursor:'pointer',padding:'10px 0'}}>{r.name} {r.due&&(" · Vade "+r.due+(r.due<today&&r.paid<r.amount?" · Gecikti":""))} · {r.paid===r.amount?'Kapandı':money(r.amount-r.paid)}</summary>
           <p>Başlangıç {money(r.amount)} · Ödenen {money(r.paid)}</p>
+          {owner&&!r.day&&<details key={'correct'+book.revision}>
+            <summary>Başlangıç borcunu düzelt</summary>
+            <form className="cb-date" onSubmit={e=>{
+              e.preventDefault();
+              const amount=new FormData(e.currentTarget).get('amount');
+              if(confirm(r.name+' başlangıç borcu '+money(r.amount)+' yerine '+amount+' TL olacak. Ödemeler korunacak.'))load({action:'correctOpening',index,amount});
+            }}>
+              <label>Yeni başlangıç borcu (TL)<input name="amount" inputMode="decimal" required/></label>
+              <button type="submit">Borç düzeltmesini kaydet</button>
+            </form>
+          </details>}
           {r.day&&<p>Alış {r.day} {owner&&!r.paid&&<button onClick={()=>confirm('Vadeli alış iptal edilsin mi?')&&load({action:'drop',index})}>Alışı iptal et</button>}</p>}
           {owner&&r.amount>r.paid&&<form className="cb-date" key={book.revision} onSubmit={e=>{
             e.preventDefault();const f=new FormData(e.currentTarget);

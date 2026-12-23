@@ -22,7 +22,7 @@ COPY --from=builder --chown=node:node /app/online ./online
 COPY --chown=node:node scripts/backup.mjs scripts/backup-unified.mjs scripts/check-unified-data.mjs scripts/entrypoint.mjs ./scripts/
 RUN mkdir -p /app/data/uploads /app/online-data && chown -R node:node /app/data /app/online-data
 RUN node -e "import('google-auth-library').then(m=>{if(!m.JWT)process.exit(1)})"
-COPY --chown=node:node src/lib/daily-close.ts src/lib/closing-key.ts src/lib/closing-money.ts src/lib/debts.ts src/lib/debt-rows.ts src/lib/finance-flow.ts ./src/lib/
+COPY --chown=node:node src/lib/cafe-day.ts src/lib/daily-close.ts src/lib/closing-key.ts src/lib/closing-money.ts src/lib/debts.ts src/lib/debt-rows.ts src/lib/finance-flow.ts ./src/lib/
 RUN node -e "import('./src/lib/debts.ts').then(()=>import('./online/reports/model.mjs'))"
 USER node
 EXPOSE 3000

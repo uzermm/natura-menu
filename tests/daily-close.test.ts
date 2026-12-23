@@ -151,3 +151,16 @@ test('intraday entries accumulate once, corrections and closing never add turnov
  assert.equal(readClosing(d,day).entries.length,4);
  d.close();
 });
+
+import {cafeDay,cafeStart,cafeEnd} from '../src/lib/cafe-day.ts';
+test('late card receipt belongs to previous close until 05:00 Istanbul',()=>{
+ const d=fixture();
+ d.exec(`INSERT INTO pos_payments VALUES ('card',8000,'2026-12-22T21:05:00.000Z'),
+ ('cash',100,'2026-12-23T01:59:59.999Z'),('card',500,'2026-12-23T02:00:00.000Z')`);
+ assert.deepEqual(readClosing(d,'2026-12-22').pos,{cash:100,card:8000});
+ assert.deepEqual(readClosing(d,'2026-12-23').pos,{cash:0,card:500});
+ assert.equal(cafeEnd('2026-12-22'),cafeStart('2026-12-23'));
+ assert.equal(cafeDay(new Date('2027-01-01T01:59:59Z')),'2026-12-31');
+ assert.equal(cafeDay(new Date('2027-01-01T02:00:00Z')),'2027-01-01');
+ d.close();
+});

@@ -1,3 +1,4 @@
+import {cafeDay,cafeStart,cafeEnd} from '../../src/lib/cafe-day.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -40,7 +41,7 @@ export function cafeFacts(d,start,end){
  const tickets=[],products=[];
  for(const t of d.prepare('SELECT t.id,t.closed_at,t.service_type,t.discount FROM pos_tickets t WHERE '+scope+' ORDER BY t.closed_at,t.id').iterate(...params)){
   const rows=byTicket.get(t.id)||[],weights=rows.map(l=>Number(l.unit_price)*Number(l.quantity)),gross=weights.reduce((a,b)=>a+b,0),discount=integer(Number(t.discount)),valid=discount!==null&&discount<=gross,refund=refundMap.get(t.id)||0,known=allocated.get(t.id)||new Map(),complete=[...known.values()].reduce((a,b)=>a+b,0)===refund;
-  const date=day(t.closed_at),h=hour(t.closed_at),channel='CAFE_'+String(t.service_type).toUpperCase(),net=valid?gross-discount-refund:null;
+  const date=cafeDay(new Date(t.closed_at)),h=hour(t.closed_at),channel='CAFE_'+String(t.service_type).toUpperCase(),net=valid?gross-discount-refund:null;
   tickets.push({date,hour:h,channel,count:1,quantity:rows.reduce((a,l)=>a+Number(l.quantity),0),gross,discount:valid?discount:null,after_discount:valid?gross-discount:null,refund,net});
   const discounts=valid?allocate(discount,weights):rows.map(()=>null);
   rows.forEach((l,i)=>{const returned=complete?(known.get(l.id)||0):null;products.push({product_id:String(l.item_id),name:String(l.name),variant:String(l.variant||''),channel,quantity:Number(l.quantity),gross:weights[i],discount:discounts[i],after_discount:discounts[i]===null?null:weights[i]-discounts[i],refund:returned,net:discounts[i]===null||returned===null?null:weights[i]-discounts[i]-returned,count:1,quality:!valid?'INVALID_DISCOUNT':!complete?'REFUND_NOT_ALLOCATED':discount>0&&rows.length>1?'DISCOUNT_PROPORTIONAL':'EXACT'});});
@@ -73,7 +74,7 @@ export function readReport(q,env=process.env){
   onlineOrders=[...new Map(onlineOrders.filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o])).values()];
   const retained=onlineOrders.filter(o=>!o.test&&day(o.createdAt)),delivered=retained.filter(o=>o.status==='Delivered'),dates=delivered.map(o=>Number(o.createdAt)).sort((a,b)=>a-b),successes=Object.values(states).map(s=>Number(s?.lastSuccess)).filter(s=>Number.isFinite(s)&&s>0);
   const coverage={cafe:{earliest:c.earliest||null,latest:c.latest||null,retained_sales:Number(c.count),last_activity:lastEvent},online:{available:onlineAvailable,earliest:dates.length?new Date(dates[0]).toISOString():null,latest:dates.length?new Date(dates.at(-1)).toISOString():null,retained_orders:retained.length,retained_delivered:delivered.length,last_success:successes.length?new Date(Math.min(...successes)).toISOString():null,failures:Object.values(states).filter(s=>s?.state!=='ok').length}};
-  warnings.push('Kaynakta saklanan veriler raporlanır; ilk ve son tarih aradaki kayıtların eksiksiz olduğunu kanıtlamaz. Kafe tarihi kapanış, online tarihi sipariş oluşum günüdür. Saat dilimi Europe/Istanbul. Para birimi TRY; API tutarları kuruştur.');
+  warnings.push('Kaynakta saklanan veriler raporlanır; ilk ve son tarih aradaki kayıtların eksiksiz olduğunu kanıtlamaz. Kafe tarihi kapanış, online tarihi sipariş oluşum günüdür. Saat dilimi Europe/Istanbul. 23.12.2026 itibarıyla 05.00 öncesi kafe adisyonları önceki güne yazılır. Saatler gerçek işlem saatidir. Online tarihler takvim günüdür. Para birimi TRY; API tutarları kuruştur.');
   warnings.push('Açık adisyonlar, birleştirilen kaynak adisyonlar, iptal satırları ve teslim edilmemiş/test online siparişler satış toplamına dahil değildir. Satış tahsilat veya kâr değildir.');
   if(!onlineAvailable)warnings.push('Online veri kaynağı erişilebilir değil. Online toplamı sıfır olarak yorumlamayın.');
   if(!coverage.online.last_success)warnings.push('Online son başarılı güncelleme zamanı mevcut değil.');
@@ -84,7 +85,7 @@ export function readReport(q,env=process.env){
   else{
    const start=new Date(q.from+'T00:00:00+03:00').toISOString(),end=new Date(Date.parse(q.to+'T00:00:00+03:00')+86400000).toISOString();
    if(q.source==='online'&&!onlineAvailable)throw Error('ONLINE_MISSING');
-   const cafeData=q.source==='online'?{tickets:[],products:[]}:cafeFacts(cafe,start,end),onlineData=q.source==='cafe'?{tickets:[],products:[]}:onlineFacts(onlineOrders,start,end,q.estimate===true);
+   const cafeData=q.source==='online'?{tickets:[],products:[]}:cafeFacts(cafe,cafeStart(q.from),cafeEnd(q.to)),onlineData=q.source==='cafe'?{tickets:[],products:[]}:onlineFacts(onlineOrders,start,end,q.estimate===true);
    const tickets=[...cafeData.tickets,...onlineData.tickets],products=[...cafeData.products,...onlineData.products];
    const rows=groupFacts(q.view==='products'?products:tickets,q.view),summary=tickets.length?tickets.reduce(sum,blank()):null;
    if(q.source==='all'&&!onlineAvailable&&summary)for(const k of ['count',...amountKeys])summary[k]=null;

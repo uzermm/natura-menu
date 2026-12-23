@@ -98,5 +98,19 @@ test('management tools share the admin shell',async({page,context})=>{
  await expect(report).toContainText('Bu aralıkta kayıt yok');
  await report.getByRole('button',{name:'Bugün'}).click();
  await expect(report).toContainText('PuantajDemo');
+ await expect(page.getByRole('button',{name:'Vadeli alışlar'})).toHaveCount(0);
+ const addDebt={action:'add',text:'100 TestSupplierA\n200 TestSupplierB'};
+ const saveDebt=async (change:object)=>{
+   const {revision}=await (await page.request.get('/api/ai-manager/debts')).json();
+   expect((await page.request.post('/api/ai-manager/debts',{headers,data:{...change,revision}})).ok()).toBeTruthy();
+ };
+ await saveDebt(addDebt);
+ const ledger=await (await page.request.get('/api/ai-manager/debts')).json();
+ const index=ledger.rows.length-2;
+ await saveDebt({action:'pay',day,index,method:'Nakit',amount:'100'});
+ await saveDebt({action:'pay',day,index:index+1,method:'Kart',amount:'50'});
+ await page.getByRole('button',{name:'Devreden borçlar'}).click();
+ await expect(page.locator('summary').filter({hasText:'TestSupplierB'})).toContainText('150');
+ await expect(page.getByText(/TestSupplierA/)).toHaveCount(0);
  expect(context.pages()).toHaveLength(1);
 });

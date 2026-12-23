@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {parentPort} from 'node:worker_threads';
 import {readReport} from '../ai-manager/data.mjs';
 import {readBook} from '../../src/lib/debts.ts';
-import {latestClosings,todayTR,requireKey} from '../../src/lib/daily-close.ts';
+import {latestClosings,posForDay,todayTR,requireKey} from '../../src/lib/daily-close.ts';
 import {flow} from '../../src/lib/finance-flow.ts';
 import {expectedClient,privateOnly,tables,requests} from './model.mjs';
 
@@ -38,6 +38,12 @@ async function run(){
  try{
   d.exec('PRAGMA query_only=ON;PRAGMA busy_timeout=1500;BEGIN');
   const entries=latestClosings(d),book=readBook(d);
+  for(const e of entries.slice(0,7)){
+   if(e.day<'2026-12-22')continue;
+   const {pos}=posForDay(d,e.day);
+   e.sourceCash=pos?.cash??null;
+   e.sourceCard=pos?.card??null;
+  }
   const events=d.prepare("SELECT date,start,end,status,json_extract(data,'$.children') children,json_extract(data,'$.adults') adults FROM organizations WHERE date>=? AND status IN ('offered','confirmed') ORDER BY date,start").all(to);
   data={entries,book,events};
  }finally{d.close()}

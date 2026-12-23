@@ -46,7 +46,7 @@ export function tables({daily,hourly,products,menu,from,to,entries,book,events,f
    ['Satış dönemi',from+' – '+to],['Online kaynak',c.available?'Erişilebilir':'Veri yok'],['Online son güncelleme',c.last_success],
    ['Online ilk kayıt',c.earliest],['Online son kayıt',c.latest],['Kafe ilk kayıt',daily.coverage.cafe.earliest],
    ['Hakediş','Online kampanya sonrası tutarın %62’si. İndirim detayı eksikse paneldeki bilinen indirim kullanılır. Bilinmeyen tutar boş kalır. Tahsilata eklenmez.'],['Kapsam','Finans geçmişi ve yaklaşan etkinlikler. Boş tutarlar bilinmiyor.'],
-   ['Uyarı','Online satış ile bankaya yatan parayı toplamayın. POS farkı kayıt anına aittir.'],
+   ['Uyarı','Online satış ile bankaya yatan parayı toplamayın. 22 Aralık 2026’dan itibaren son 7 finans kaydında güncel POS farkı, diğerlerinde kayıt anındaki fark gösterilir.'],
    ...daily.warnings.map(w=>['Satış notu',w])],
   daily.rows.map(r=>[r.date,...totals(r),...estimateCells(r)]),
   hourly.rows.map(r=>[r.date,r.hour,...totals(r),...estimateCells(r)]),

@@ -78,7 +78,7 @@ export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;o
         {dirty&&!adjust&&<p>Önce hareketi ekleyin veya alanları temizleyin.</p>}
         {error&&<p role="alert">{error}</p>}
       </>}
-      <p>İstanbul saati · Cari tahsilat dahil. Açılış parasını ve kasa transferlerini eklemeyin. Günü kapatmak POS işlemlerini etkilemez.</p>
+      <p>23 Aralık 2026’dan itibaren kafe günü İstanbul saatiyle 05.00’te başlar. Cari tahsilat dahil. Açılış parasını ve kasa transferlerini eklemeyin. Günü kapatmak POS işlemlerini etkilemez.</p>
     </section><section>
       <h2>NaturApp ile karşılaştırma</h2>
       <p>Yalnız nakit ve kart · Bildirilen {fmt(sum)} − sistemde kayıtlı</p>
@@ -97,7 +97,7 @@ export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;o
     <section><h2>Son 7 kayıtlı gün</h2>
       {!recent.length&&<p>İlk kapanış kaydedildiğinde burada görünecek.</p>}
       {recent.map(r=><a className="cb-row" key={r.day} href={link(r.day)} onClick={onDay?e=>{e.preventDefault();onDay(r.day);window.scrollTo(0,0);}:undefined}><span>{label(r.day)} · {r.open?'Açık':'Kapalı'}</span><strong>{money(r.cash+r.card+(r.online??0)+(r.meal??0))}</strong>
-        <span>Nakit ve kart farkı {fmt(r.sourceCash===null||r.sourceCard===null?null:r.cash+r.card-r.sourceCash-r.sourceCard)}</span></a>)}
+        <span>Kayıt anındaki fark {fmt(r.sourceCash===null||r.sourceCard===null?null:r.cash+r.card-r.sourceCash-r.sourceCard)}</span></a>)}
     </section>
     {last&&<section><h2>{label(day)} · Kayıt geçmişi</h2>{entries.map((r,i)=><div className="cb-row" key={r.revision}>
       <span>{r.action==='add'?'Hareket +'+money(r.cash+r.card+(r.meal??0)+(r.online??0)-(entries[i+1]?.cash??0)-(entries[i+1]?.card??0)-(entries[i+1]?.meal??0)-(entries[i+1]?.online??0)):r.action==='adjust'?'Düzeltme':'Kapanış'} · {r.note} · #{r.revision} · {new Date(r.stamp).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</span>

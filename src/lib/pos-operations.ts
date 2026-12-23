@@ -1,3 +1,4 @@
+import {cafeDay as date,cafeStart,cafeEnd} from './cafe-day.ts';
 import {initCollections} from './collection-operations.ts';
 import {randomUUID} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
@@ -5,8 +6,6 @@ import {PosError} from './pos-error.ts';
 import {DEFAULT_OPENING_BREAKDOWN,cashBreakdownSchema,cashTotal} from './cash-breakdown.ts';
 import {openingPreset} from './cash-opening.ts';
 import type {PaymentMethod,Ticket} from './pos-types.ts';
-const dayFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'});
-const date=(v=new Date())=>dayFormatter.format(v);
 function addColumn(d:DatabaseSync,table:string,name:string,definition:string){if(!d.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name===name))d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);}
 export function initOperations(d:DatabaseSync){
  d.exec(`CREATE TABLE IF NOT EXISTS pos_day(id INTEGER PRIMARY KEY CHECK(id=1),day_id TEXT NOT NULL,opened_at TEXT NOT NULL,opening_cash INTEGER,last_close_id TEXT,last_closed_at TEXT);
@@ -28,8 +27,8 @@ export function initOperations(d:DatabaseSync){
  d.prepare('INSERT OR IGNORE INTO pos_cash_settings(id,breakdown) VALUES(1,?)').run(JSON.stringify(DEFAULT_OPENING_BREAKDOWN));
  d.exec('CREATE INDEX IF NOT EXISTS pos_payments_period ON pos_payments(day_id,method);CREATE INDEX IF NOT EXISTS pos_ledger_period ON pos_ledger(day_id,method);CREATE INDEX IF NOT EXISTS pos_closed_period ON pos_tickets(closed_day_id,status);CREATE INDEX IF NOT EXISTS pos_report_closed ON pos_tickets(status,merged_into,closed_at)');
  if(!d.prepare('SELECT 1 FROM pos_day WHERE id=1').get()){
-  const id=randomUUID(),today=date(),now=new Date(today+'T00:00:00+03:00').toISOString();d.prepare('INSERT INTO pos_day(id,day_id,opened_at,opening_cash,last_close_id,last_closed_at) VALUES(1,?,?,NULL,NULL,NULL)').run(id,now);
-  for(const [table,column] of [['pos_payments','created_at'],['pos_ledger','created_at'],['pos_tickets','closed_at']])d.prepare(`UPDATE ${table} SET ${table==='pos_tickets'?'closed_day_id':'day_id'}=? WHERE substr(datetime(${column},'+3 hours'),1,10)=?`).run(id,today);
+  const id=randomUUID(),today=date(),now=cafeStart(today);d.prepare('INSERT INTO pos_day(id,day_id,opened_at,opening_cash,last_close_id,last_closed_at) VALUES(1,?,?,NULL,NULL,NULL)').run(id,now);
+  for(const [table,column] of [['pos_payments','created_at'],['pos_ledger','created_at'],['pos_tickets','closed_at']])d.prepare(`UPDATE ${table} SET ${table==='pos_tickets'?'closed_day_id':'day_id'}=? WHERE ${column}>=? AND ${column}<?`).run(id,now,cafeEnd(today));
  }
 }
 type BusinessDay={day_id:string;opened_at:string;opening_cash:number|null;opening_breakdown:string|null;opening_version:number;last_closed_at:string|null};
@@ -40,7 +39,7 @@ export function businessDay(d:DatabaseSync,advance=true){
  d.exec('SAVEPOINT pos_calendar_rollover');
  try{
   day=readDay(d);if(date(new Date(day.opened_at))<today){
-   const next=randomUUID(),start=new Date(today+'T00:00:00+03:00').toISOString(),end=new Date(Date.parse(start)+86400000).toISOString();
+   const next=randomUUID(),start=cafeStart(today),end=cafeEnd(today);
    // Repair today's entries already mixed into an unclosed legacy day. Historical entries stay intact.
    for(const table of ['pos_payments','pos_ledger','pos_payment_adjustments','pos_collection_adjustments','pos_cash_moves'])d.prepare('UPDATE '+table+' SET day_id=? WHERE day_id=? AND created_at>=? AND created_at<?').run(next,day.day_id,start,end);
    d.prepare('UPDATE pos_tickets SET closed_day_id=? WHERE closed_day_id=? AND closed_at>=? AND closed_at<?').run(next,day.day_id,start,end);

@@ -1,3 +1,4 @@
+import {cafeDay,cafeStart,cafeEnd} from './cafe-day.ts';
 import {localKey} from './closing-key.ts';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
@@ -13,7 +14,7 @@ export function access(op:{id:string;role:string;username:string}|null,owner?:st
   return null;
 }
 export function todayTR(){
-  return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  return cafeDay();
 }
 export function validDay(day:string){
   return /^20\d\d-\d\d-\d\d$/.test(day) && day<=todayTR() &&
@@ -43,9 +44,8 @@ function seal(entry:Entry){
   const data=Buffer.concat([cipher.update(JSON.stringify(entry),'utf8'),cipher.final()]);
   return Buffer.concat([iv,cipher.getAuthTag(),data]).toString('base64');
 }
-export function readClosing(d:DatabaseSync,day:string):ClosingView {
-  const start=Date.parse(day+'T00:00:00+03:00');
-  const from=new Date(start).toISOString(),to=new Date(start+86400000).toISOString();
+export function posForDay(d:DatabaseSync,day:string){
+  const from=cafeStart(day),to=cafeEnd(day);
   const rows=d.prepare(`WITH flow(method,value,ledger) AS (
     SELECT method,amount,0 FROM pos_payments WHERE created_at>=? AND created_at<?
     UNION ALL SELECT method,-amount,0 FROM pos_payment_adjustments WHERE created_at>=? AND created_at<?
@@ -58,11 +58,15 @@ export function readClosing(d:DatabaseSync,day:string):ClosingView {
     const k=r.method==='cash'?'cash':'card';
     pos[k]=Number(r.total);ledger[k]=Number(r.collected);
   }
+  return {pos:rows.length?pos:null,ledger};
+}
+export function readClosing(d:DatabaseSync,day:string):ClosingView {
+  const {pos,ledger}=posForDay(d,day);
   const exists=d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_closings'").get();
   const entries=exists?d.prepare('SELECT * FROM owner_closings WHERE day=? ORDER BY revision DESC').all(day):[];
   const recent=exists?d.prepare(`SELECT c.* FROM owner_closings c WHERE revision=(
     SELECT MAX(revision) FROM owner_closings WHERE day=c.day) ORDER BY day DESC LIMIT 7`).all():[];
-  return {day,pos:rows.length?pos:null,ledger,entries:(entries as unknown as Parameters<typeof unseal>[0][]).map(unseal),recent:(recent as unknown as Parameters<typeof unseal>[0][]).map(unseal)};
+  return {day,pos,ledger,entries:(entries as unknown as Parameters<typeof unseal>[0][]).map(unseal),recent:(recent as unknown as Parameters<typeof unseal>[0][]).map(unseal)};
 }
 // Caller holds BEGIN IMMEDIATE. Revisions are append-only and never touch POS.
 export function appendClosing(d:DatabaseSync,day:string,pair:Pair & Extras,revision:number){

@@ -62,3 +62,14 @@ test('manager keeps every kuruş without the Sheets exporter',()=>{
  assert.deepEqual(allocate(101,[1,3]),[25,76]);
  assert.deepEqual(allocate(0,[0,0]),[0,0]);
 });
+
+test('cafe overnight report dates match the query window without duplication',()=>{
+ const f=fixture();
+ try{
+  f.d.exec("UPDATE pos_tickets SET closed_at='2026-12-22T21:12:00.000Z' WHERE id='one'");
+  const report=(day:string)=>readReport({...query('hourly'),from:day,to:day},f.env);
+  assert.equal(report('2026-12-22').rows[0].date,'2026-12-22');
+  assert.equal(report('2026-12-22').rows[0].hour,'00');
+  assert.equal(report('2026-12-23').rows.length,0);
+ }finally{f.close()}
+});

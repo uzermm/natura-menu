@@ -59,3 +59,19 @@ test('expense correction keeps amount and method and rejects stale changes',()=>
  assert.deepEqual(rows.filter(r=>!r.voided),[{day:edit.day,category:'Etkinlik',amount:2500,method:'Banka',note:''}]);
  d.close();
 });
+
+test('opening correction preserves payments, identity and revision checks',()=>{
+ process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+ const db=new DatabaseSync(':memory:');
+ assert.ok(record(db,{action:'add',index:0,revision:0,text:'3000 Örnek'}));
+ assert.ok(record(db,{action:'pay',revision:1,index:0,amount:'500',method:'Kart',day:'2020-01-01'}));
+ const edit={action:'correctOpening',index:0,revision:2,amount:'4000'};
+ assert.ok(!record(db,{...edit,amount:'499'}));
+ assert.ok(record(db,edit));
+ assert.ok(!record(db,edit));
+ const b=readBook(db);
+ assert.deepEqual(b.rows,[{amount:400000,name:'Örnek',paid:50000}]);
+ assert.equal(b.payments.length,1);
+ assert.equal(b.expenses.length,0);
+ db.close();
+});

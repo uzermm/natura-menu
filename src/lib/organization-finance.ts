@@ -40,7 +40,7 @@ export function organizationFinanceCommand(d:DatabaseSync,input:unknown,actorId:
    if(c.ticketVersion!==null)throw new OrganizationError('Adisyon durumu değişti. Yenileyin.',409);
    if(v.status!=='confirmed')throw new OrganizationError('Tamamlanmış organizasyona yeni adisyon açılamaz.');
    const totals=organizationTotals(v);if(totals.total<=0)throw new OrganizationError('Adisyon açmak için teklif tutarı sıfırdan büyük olmalı.');
-   t=executePos(d,randomUUID(),{action:'open_quick',service_type:'counter',account_name:`Organizasyon · ${v.customer}`.slice(0,120),ticket_note:`${v.kind} · ${v.date} ${v.start}–${v.end} · ${v.children+v.adults} kişi`.slice(0,500)},actorName);
+   t=executePos(d,randomUUID(),{action:'open_quick',service_type:'counter',account_name:`Organizasyon · ${v.customer}`.slice(0,120),ticket_note:`${v.kind} · ${v.date} ${v.start}${v.children+v.adults>0?` · ${v.children+v.adults} kişi`:""}`.slice(0,500)},actorName);
    d.prepare('UPDATE pos_tickets SET organization_id=?,discount=?,version=version+1 WHERE id=?').run(v.id,totals.discount,t.id);
    const quoteLines=[...(v.fee?[{id:'fee',name:'Organizasyon / Servis Bedeli',quantity:1,price:v.fee,productId:undefined,variant:undefined}]:[]),...v.lines],now=new Date().toISOString();
    for(const l of quoteLines){const lineId=randomUUID();d.prepare('INSERT INTO pos_lines(id,ticket_id,item_id,name,variant,unit_price,quantity,note,source,actor,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(lineId,t.id,l.productId||`org:${v.id}:${l.id}`,l.name,l.variant||'',l.price,l.quantity,'Organizasyon teklifi','cashier',actorName,now);d.prepare('INSERT INTO organization_quote_lines VALUES(?,?)').run(lineId,v.id);}

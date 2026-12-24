@@ -26,8 +26,8 @@ export function payload(row) {
   const at = time => ({dateTime:row.date+'T'+time+':00+03:00',timeZone:zone});
   return {
     summary:'Natura Bistro · '+kind, colorId:colors.get(kind),
-    description:'Katılımcı sayısı: '+(row.adults+row.children),
-    start:at(row.start), end:at(row.end), visibility:'default',
+    description:row.adults+row.children?'Katılımcı sayısı: '+(row.adults+row.children):kind,
+    start:at(row.start), end:row.end==='24:00'?{dateTime:new Date(row.date+'T24:00:00+03:00').toISOString(),timeZone:zone}:at(row.end), visibility:'default',
     reminders:{useDefault:false,overrides:[10080,4320,1440,180].map(minutes=>({method:'popup',minutes}))},
     extendedProperties:{private:{source,booking:row.id}}
   };

@@ -62,7 +62,15 @@ export function groupFacts(facts,view){
  const out=new Map();for(const r of facts){const key=JSON.stringify(view==='products'?[r.product_id,r.name,r.variant,r.channel]:view==='hourly'?[r.date,r.hour,r.channel]:[r.date,r.channel]);const existing=out.get(key);if(existing){sum(existing,r);if(view==='products')existing.quality=[...new Set([...existing.quality.split('|'),r.quality])].sort().join('|');}else out.set(key,{...r});}
  return [...out.values()].sort((a,b)=>view==='products'?(b.quantity??-1)-(a.quantity??-1)||String(a.product_id).localeCompare(String(b.product_id))||a.name.localeCompare(b.name)||a.channel.localeCompare(b.channel)||a.variant.localeCompare(b.variant)||a.quality.localeCompare(b.quality):b.date.localeCompare(a.date)||String(b.hour||'').localeCompare(String(a.hour||''))||a.channel.localeCompare(b.channel));
 }
-export function readReport(q,env=process.env){
+export function dailyTotals(tickets){
+ const byDay=new Map();
+ for(const ticket of tickets){
+  if(!byDay.has(ticket.date))byDay.set(ticket.date,{date:ticket.date,channel:'Gün toplamı',...blank()});
+  sum(byDay.get(ticket.date),ticket);
+ }
+ return [...byDay.values()].sort((a,b)=>b.date.localeCompare(a.date));
+}
+export function readReport(q,env=process.env,combineDays=false){
  const generated_at=new Date().toISOString(),warnings=[];let cafe,online;
  try{
   cafe=open(resolve(env.DATA_DIR||'data','natura.sqlite'));if(!cafe)throw Error('SOURCE_MISSING');
@@ -87,8 +95,13 @@ export function readReport(q,env=process.env){
    if(q.source==='online'&&!onlineAvailable)throw Error('ONLINE_MISSING');
    const cafeData=q.source==='online'?{tickets:[],products:[]}:cafeFacts(cafe,cafeStart(q.from),cafeEnd(q.to)),onlineData=q.source==='cafe'?{tickets:[],products:[]}:onlineFacts(onlineOrders,start,end,q.estimate===true);
    const tickets=[...cafeData.tickets,...onlineData.tickets],products=[...cafeData.products,...onlineData.products];
-   const rows=groupFacts(q.view==='products'?products:tickets,q.view),summary=tickets.length?tickets.reduce(sum,blank()):null;
-   if(q.source==='all'&&!onlineAvailable&&summary)for(const k of ['count',...amountKeys])summary[k]=null;
+   const rows=combineDays&&q.view==='daily'?dailyTotals(tickets):groupFacts(q.view==='products'?products:tickets,q.view),summary=tickets.length?tickets.reduce(sum,blank()):null;
+   if(q.source==='all'&&!onlineAvailable&&summary){
+    for(const k of ['count',...amountKeys]){
+     summary[k]=null;
+     if(combineDays&&q.view==='daily')for(const row of rows)row[k]=null;
+    }
+   }
    result={rows:rows.slice((q.page-1)*q.limit,q.page*q.limit),total:rows.length,summary};
    warnings.push('Çok ürünlü kafe indirimleri kuruşa kadar oransal dağıtılır. Ürün iadesi dağıtılamıyorsa ürün neti bilinmiyor olarak gösterilir; adisyon düzeyindeki tutar ayrı hesaplanır. Adetler brüt satış adedidir.');
   }

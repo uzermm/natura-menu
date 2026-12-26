@@ -13,7 +13,7 @@ import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle } from 
 import {Users} from './users';
 import {OnlineWorkspace} from './online-workspace';
 import {QuickEntry} from './quick-entry';
-import {tillAccess} from '@/lib/quick-options';
+import {canUseQuickEntry} from '@/lib/quick-options';
 import {AdminSidebar} from './admin-sidebar';
 import {panelSections} from '@/lib/panel-access';
 import {ConnectionDock} from './connection-dock';
@@ -48,7 +48,7 @@ function blankItem(category_id:string,position:number):Item{return {id:'',catego
 export default function AdminPanel({initial,operator,canCloseDay}:{initial:State;operator:Operator;canCloseDay?:boolean}){
  setDraftOwner(operator.id);
  const onlineOnly=operator.role==='kitchen';
- const mayEnter=Boolean((canCloseDay&&operator.id==='admin'&&operator.role==='admin')||tillAccess(operator));
+ const mayEnter=Boolean(canCloseDay&&canUseQuickEntry(operator));
  const allowedLinks=links.filter(link=>link.id==='spending'?mayEnter:link.id==='aiManager'
    ? canCloseDay && operator.role==='admin'
    : panelSections(operator.role).includes(link.id));

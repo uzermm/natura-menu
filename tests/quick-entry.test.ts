@@ -3,17 +3,19 @@ import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {quickSave,quickOptions} from '../src/lib/quick-entry.ts';
-import {tillAccess} from '../src/lib/quick-options.ts';
+import {canUseQuickEntry} from '../src/lib/quick-options.ts';
 import {todayTR} from '../src/lib/daily-close.ts';
 import {readBook,record} from '../src/lib/debts.ts';
 import {flow} from '../src/lib/finance-flow.ts';
 
-test('only the intended cashier sees quick entry',()=>{
- const op={id:'1',role:'cashier',username:'kasa'};
- assert.ok(tillAccess(op));
- for(const role of ['waiter','kitchen','ai_manager','admin'])assert.ok(!tillAccess({...op,role}));
- assert.ok(!tillAccess({...op,username:'other'}));
- assert.ok(!tillAccess(null));
+test('quick entry is restricted to the primary administrator',()=>{
+ const cashier={id:'1',role:'cashier',username:'kasa'};
+ assert.equal(canUseQuickEntry(cashier),false);
+ for(const role of ['cashier','waiter','kitchen','ai_manager','admin'])
+  assert.equal(canUseQuickEntry({id:'1',role}),false);
+ assert.equal(canUseQuickEntry(null),false);
+ assert.equal(canUseQuickEntry({id:'admin',role:'cashier'}),false);
+ assert.equal(canUseQuickEntry({id:'admin',role:'admin'}),true);
 });
 test('limited input, private totals and safe retry',()=>{
  process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');

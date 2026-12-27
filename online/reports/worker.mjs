@@ -7,7 +7,7 @@ import {readReport} from '../ai-manager/data.mjs';
 import {readBook} from '../../src/lib/debts.ts';
 import {latestClosings,posForDay,todayTR,requireKey} from '../../src/lib/daily-close.ts';
 import {flow} from '../../src/lib/finance-flow.ts';
-import {expectedClient,privateOnly,tables,requests} from './model.mjs';
+import {expectedClient,privateOnly,tables,requests,productTables,newTabs} from './model.mjs';
 
 const id='16XrcLHNvdFwTIrAvMneqhyLXBxwUMM1kwrbIFqeXSBw';
 const dir=process.env.DATA_DIR||'data';
@@ -28,8 +28,8 @@ async function run(){
  stage='Kaynak kayıtlar okunamadı';
  requireKey();
  const to=todayTR(),from=new Date(Date.parse(to)-29*86400000).toISOString().slice(0,10);
- function report(view){
-  const r=readReport({estimate:true,from,to,view,source:'all',page:1,limit:50000,q:'',category:''});
+ function report(view,onLine){
+  const r=readReport({estimate:true,from,to,view,source:'all',page:1,limit:50000,q:'',category:''},process.env,false,onLine);
   if(r.rows.length!==r.total)throw Error();
   return r;
  }
@@ -47,10 +47,15 @@ async function run(){
   const events=d.prepare("SELECT date,start,end,status,json_extract(data,'$.children') children,json_extract(data,'$.adults') adults FROM organizations WHERE date>=? AND status IN ('offered','confirmed') ORDER BY date,start").all(to);
   data={entries,book,events};
  }finally{d.close()}
- const body={requests:requests(tables({...data,from,to,flow,daily:report('daily'),hourly:report('hourly'),products:report('products'),menu:report('menu')}))};
+ const lines=[];
+ const main=tables({...data,from,to,flow,daily:report('daily'),hourly:report('hourly'),products:report('products',line=>lines.push(line)),menu:report('menu')});
+ const body={requests:requests([...main,...productTables(lines)])};
  await check();
  if(paused())return;
  stage='Sheets API veya rapor sekmeleri doğrulanamadı';
+ const meta=await auth.request({timeout:15000,url:'https://sheets.googleapis.com/v4/spreadsheets/'+id+'?fields=sheets(properties(sheetId,title))'});
+ body.requests.unshift(...newTabs(meta.data.sheets));
+ if(paused())return;
  await auth.request({method:'POST',timeout:40000,url:'https://sheets.googleapis.com/v4/spreadsheets/'+id+':batchUpdate',data:body,retry:false});
  parentPort.postMessage('Tamamlandı');
 }

@@ -1,6 +1,6 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {readBook,record,type Book} from './debts.ts';
-import {todayTR,latestClosings,requireKey} from './daily-close.ts';
+import {todayTR,validDay,latestClosings,requireKey} from './daily-close.ts';
 import {cents} from './closing-money.ts';
 import {staffKey} from './finance-flow.ts';
 import {categories,methods} from './quick-options.ts';
@@ -17,20 +17,24 @@ export function quickSave(d:DatabaseSync,raw:unknown,actor:string,owner=false){
  if(type!=='expense'&&!(owner&&type==='pay'))return false;
  if(Object.keys(data).some(k=>!['id','type','choice','method','amount','note','day'].includes(k))||
     typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||typeof amount!=='string'||!cents(amount)||
-    typeof method!=='string'||!methods.includes(method)||typeof choice!=='string'||
-    typeof note!=='string'||note.length>200||day!==todayTR())return false;
+    typeof method!=='string'||(!methods.includes(method)&&!(type==='pay'&&method==='Banka'))||typeof choice!=='string'||
+    typeof note!=='string'||note.length>200||typeof day!=='string'||!validDay(day)||(type!=='pay'&&day!==todayTR()))return false;
+ const extra=type==='pay'&&choice==='Ekstra personel';
+ if(extra&&(note.length>80||/[\r\n]/.test(note)))return false;
+ const name=extra&&note.trim()?choice+' · '+note.trim():choice;
  requireKey();
  const book=readBook(d);
  const existing=[...book.lines,...book.expenses].find(r=>r.requestId===id);
  if(existing)return existing.enteredBy===actor&&!existing.voided&&existing.day===day&&existing.method===method&&existing.amount===cents(amount)&&
-  ('kind' in existing?type==='pay'&&existing.name===choice&&note==='':type==='expense'&&existing.category===choice&&existing.note===note.trim());
+  ('kind' in existing?type==='pay'&&existing.name===name&&(extra||note===''):type==='expense'&&existing.category===choice&&existing.note===note.trim());
  const entry=latestClosings(d).find(e=>e.day===day);
- if(entry&&!entry.open)return false;
+ if(entry&&!entry.open&&type!=='pay')return false;
+ if(type==='pay'&&day!==todayTR()&&!entry)return false;
  const base={revision:book.revision,index:0,method,day,amount};
  const meta={enteredBy:actor,requestId:id};
  if(type==='expense'&&categories.includes(choice))
   return record(d,{...base,action:'expense',category:choice,note:note.trim()},meta);
- if(type==='pay'&&note===''&&quickOptions(book,day).names.includes(choice))
-  return record(d,{...base,action:'line',kind:'Ücret',note:choice},meta);
+ if(type==='pay'&&(extra||(note===''&&quickOptions(book,day).names.includes(choice))))
+  return record(d,{...base,action:'line',kind:'Ücret',note:name},meta);
  return false;
 }

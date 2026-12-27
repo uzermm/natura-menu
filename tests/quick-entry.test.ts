@@ -1,3 +1,4 @@
+import {appendClosing,latestClosings} from '../src/lib/daily-close.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -43,4 +44,24 @@ test('prior wages group by day without paying a shift twice',async()=>{
  const base={name:'Demo',day:'2026-01-10',amount:50000,method:'Nakit'};
  const rows=wageHistory([{...base,kind:'Mesai'},{...base,kind:'Ücret'},{...base,kind:'Ücret',voided:true},{...base,day:'2026-01-09',kind:'Mesai'}]);
  assert.deepEqual(rows.map(r=>[r.paid,r.earned]),[[50000,50000],[0,50000]]);
+});
+
+test('owner supplement after close preserves receipts and temporary staff stays off roster',()=>{
+ process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+ const db=new DatabaseSync(':memory:'),day=new Date(Date.parse(todayTR())-86400000).toISOString().slice(0,10);
+ for(const table of ['payments','payment_adjustments','ledger','collection_adjustments'])
+  db.exec('CREATE TABLE pos_'+table+'(method TEXT,amount INTEGER,created_at TEXT)');
+ assert.ok(appendClosing(db,day,{cash:60000,card:0},0));
+ const before=latestClosings(db);
+ const p={type:'pay',choice:'Ekstra personel',day,id:randomUUID(),method:'Banka',amount:'1000',note:'Börekçi abla'};
+ assert.ok(!quickSave(db,p,'kasa'));
+ assert.ok(!quickSave(db,{...p,type:'expense',choice:'Gıda'},'owner',true));
+ for(let i=0;i<2;i++)assert.ok(quickSave(db,p,'owner',true));
+ assert.equal(readBook(db).lines.length,1);
+ assert.equal(flow(readBook(db),[],day).cashOut,0);
+ assert.deepEqual(quickOptions(readBook(db),day).names,[]);
+ assert.ok(quickSave(db,{...p,id:randomUUID(),method:'Nakit',amount:'600'},'owner',true));
+ assert.equal(flow(readBook(db),[],day).cashOut,60000);
+ assert.deepEqual(latestClosings(db),before);
+ db.close();
 });

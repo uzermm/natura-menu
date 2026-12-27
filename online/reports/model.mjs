@@ -69,3 +69,29 @@ export function requests(data){
    {updateCells:{range:{sheetId,startRowIndex:0,endRowIndex:rowCount,startColumnIndex:0,endColumnIndex:headers[i].length},rows,fields:'userEnteredValue'}}];
  });
 }
+
+const lineColumns=['Ürün','Seçenek','Adet','Brüt TL','İndirim TL','İade TL','Net TL'];
+headers.push(['Gün','Kanal','Şube',...lineColumns],['Gün','Saat','Kanal','Şube','Adisyon kodu',...lineColumns,'Hesaplama']);
+export function productTables(lines){
+ const groups=new Map(),detail=[];
+ const cells=r=>[r.name,r.variant,r.quantity,tl(r.gross),tl(r.discount),tl(r.refund),tl(r.net)];
+ for(const r of [...lines].sort((a,b)=>b.date.localeCompare(a.date)||b.hour-a.hour)){
+  const key=JSON.stringify([r.date,r.channel,r.branch_name,r.name,r.variant]);
+  const code=createHash('sha256').update(JSON.stringify([r.date,r.channel,r.branch_name,r.key])).digest('hex').slice(0,16);
+  detail.push([r.date,r.hour,...channel(r),code,...cells(r),r.quality]);
+  const group=groups.get(key);
+  if(!group)groups.set(key,{...r});
+  else for(const k of ['quantity','gross','discount','refund','net'])
+   group[k]=group[k]==null||r[k]==null?null:group[k]+r[k];
+ }
+ return [[...groups.values()].map(r=>[r.date,...channel(r),...cells(r)]),detail];
+}
+export function newTabs(sheets){
+ return ['Günlük ürün satışı','Adisyon detayları'].flatMap((title,i)=>{
+  const sheetId=5301+i;
+  const match=sheets.find(s=>s.properties.sheetId===sheetId||s.properties.title===title);
+  if(!match)return [{addSheet:{properties:{sheetId,title}}}];
+  if(match.properties.sheetId!==sheetId||match.properties.title!==title)throw Error('Sekme çakışması');
+  return [];
+ });
+}

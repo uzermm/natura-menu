@@ -30,6 +30,9 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
   let preview:ReturnType<typeof parseRows>=[];
   try{if(text)preview=parseRows(text);}catch{}
   const rows=(book?.rows??[]).filter(r=>!r.voided);
+  const pending=book?[...new Set([...(book.order??[]),...book.rows.map((_,i)=>i)])]
+    .filter(i=>!book.rows[i].voided&&book.rows[i].paid<book.rows[i].amount)
+    .map(index=>({index,r:book.rows[index]})):[];
   const total=rows.reduce((a,b)=>a+b.amount,0),paid=rows.reduce((a,b)=>a+b.paid,0);
   return <>
     <nav className="fin-tabs" aria-label="Finans bölümleri">
@@ -54,7 +57,17 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
         {total>0&&<progress style={{width:'100%'}} value={paid} max={total} aria-label="Ödenen pay"/>}
         {total===paid&&<p role="status">Açık borç yok.</p>}
         <p>Ödenen borçlar listeden kalkar. Yalnızca gerçekleşmiş ödemeyi kaydedin. Bu işlem para göndermez ve günlük giderlere eklenmez.</p>
-        {book.rows.map((r,index)=>!r.voided&&r.paid<r.amount&&<details key={index}><summary style={{cursor:'pointer',padding:'10px 0'}}>{r.name} {r.due&&(" · Vade "+r.due+(r.due<today&&r.paid<r.amount?" · Gecikti":""))} · {money(r.amount-r.paid)}</summary>
+        {pending.map(({r,index},position)=><details key={index}>
+          <summary style={{cursor:'pointer',padding:'12px 8px',borderRadius:8,marginBottom:4,background:r.color==='red'?'#fee2e2':r.color==='yellow'?'#fef3c7':undefined}}>
+            <strong>{position+1}. </strong>{r.color&&<span style={{color:r.color==='red'?'#991b1b':'#854d0e'}}>{r.color==='red'?'Acil':'Bekleyebilir'} · </span>}{r.name} {r.due&&(" · Vade "+r.due+(r.due<today&&r.paid<r.amount?" · Gecikti":""))} · {money(r.amount-r.paid)}</summary>
+          {owner&&<div style={{display:'flex',gap:12,flexWrap:'wrap',padding:'8px 0'}}>
+            <label>Sıra <select aria-label={r.name+' sırası'} value={position} onChange={e=>load({action:'priority',index,position:Number(e.target.value),color:r.color??''})}>
+              {pending.map((_,i)=><option key={i} value={i}>{i+1}</option>)}
+            </select></label>
+            <label>Öncelik <select aria-label={r.name+' önceliği'} value={r.color??''} onChange={e=>load({action:'priority',index,position,color:e.target.value})}>
+              <option value="">Renksiz</option><option value="red">🔴 Acil</option><option value="yellow">🟡 Bekleyebilir</option>
+            </select></label>
+          </div>}
           <p>Başlangıç {money(r.amount)} · Ödenen {money(r.paid)}</p>
           {owner&&!r.day&&<details key={'correct'+book.revision}>
             <summary>Başlangıç borcunu düzelt</summary>

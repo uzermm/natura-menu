@@ -75,3 +75,21 @@ test('opening correction preserves payments, identity and revision checks',()=>{
  assert.equal(b.expenses.length,0);
  db.close();
 });
+
+test('priority persists without moving payment references',()=>{
+ process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+ const db=new DatabaseSync(':memory:');
+ assert.ok(record(db,{index:0,action:'add',revision:0,text:'100 A\n200 B'}));
+ const change={index:1,action:'priority',revision:1,position:0,color:'red'};
+ assert.ok(!record(db,{...change,color:'green'}));
+ assert.ok(!record(db,{...change,position:2}));
+ assert.ok(record(db,change));
+ assert.ok(!record(db,change));
+ assert.deepEqual(readBook(db).order,[1,0]);
+ assert.equal(readBook(db).rows[1].color,'red');
+ assert.ok(record(db,{index:1,revision:2,action:'pay',amount:'30',method:'Banka',day:'2020-01-01'}));
+ assert.deepEqual(readBook(db).rows.map(r=>r.paid),[0,3000]);
+ assert.ok(record(db,{...change,revision:3,color:'yellow'}));
+ assert.equal(readBook(db).rows[1].color,'yellow');
+ db.close();
+});

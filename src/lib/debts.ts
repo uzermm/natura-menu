@@ -7,7 +7,7 @@ import type {DatabaseSync} from 'node:sqlite';
 
 type Payment={method?:string;index:number;amount:number;day:string;voided?:boolean};
 type Expense={enteredBy?:string;requestId?:string;day:string;category:string;amount:number;note:string;method:string;voided?:boolean};
-export type Book={lines:Line[];expenses:Expense[];revision:number;rows:{day?:string;due?:string;voided?:boolean;name:string;amount:number;paid:number}[];payments:Payment[]};
+export type Book={order?:number[];lines:Line[];expenses:Expense[];revision:number;rows:{color?:"red"|"yellow";day?:string;due?:string;voided?:boolean;name:string;amount:number;paid:number}[];payments:Payment[]};
 export function readBook(d:DatabaseSync):Book{
   const book:Book={lines:[],expenses:[],revision:0,rows:[],payments:[]};
   if(!d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_debts'").get())return book;
@@ -18,7 +18,12 @@ export function readBook(d:DatabaseSync):Book{
     dec.setAAD(Buffer.from('debts-v1:'+book.revision));
     dec.setAuthTag(raw.subarray(12,28));
     const event=JSON.parse(Buffer.concat([dec.update(raw.subarray(28)),dec.final()]).toString());
-    if(event.line)book.lines.push(event.line);
+    if(event.priority){
+      const {order,index,color}=event.priority;
+      book.order=order;
+      book.rows[index].color=color||undefined;
+    }
+    else if(event.line)book.lines.push(event.line);
     else if(event.undo!==undefined)book.lines[event.undo].voided=true;
     else if(event.restoreOpening!==undefined)book.rows[event.restoreOpening].voided=false;
     else if(event.drop!==undefined)book.rows[event.drop].voided=true;
@@ -42,12 +47,22 @@ export function readBook(d:DatabaseSync):Book{
   }
   return book;
 }
-export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:string;unit?:string;pause?:string;due?:string;revision:number;action:string;category?:string;note?:string;method?:string;text?:string;index:number;day?:string;amount?:string},meta?:{enteredBy:string;requestId:string}){
+export function record(d:DatabaseSync,input:{position?:number;color?:string;kind?:string;start?:string;end?:string;unit?:string;pause?:string;due?:string;revision:number;action:string;category?:string;note?:string;method?:string;text?:string;index:number;day?:string;amount?:string},meta?:{enteredBy:string;requestId:string}){
   const book=readBook(d);
   if(book.revision!==input.revision)return false;
   let event;
   const methodOK=['Nakit','Kart','Banka'].includes(input.method??'');
-  if(input.action==='excludeOpening'||input.action==='restoreOpening'){
+  if(input.action==='priority'){
+    const {index,position,color}=input;
+    const order=[...new Set([...(book.order??[]),...book.rows.map((_,i)=>i)])];
+    const active=order.filter(i=>!book.rows[i].voided&&book.rows[i].paid<book.rows[i].amount);
+    if(!Number.isSafeInteger(index)||!active.includes(index)||typeof position!=='number'||!Number.isSafeInteger(position)||position<0||position>=active.length||
+      (color!==''&&color!=='red'&&color!=='yellow'))return false;
+    active.splice(active.indexOf(index),1);
+    active.splice(position,0,index);
+    let k=0;
+    event={rows:[],priority:{order:order.map(i=>active.includes(i)?active[k++]:i),index,color}};
+  }else if(input.action==='excludeOpening'||input.action==='restoreOpening'){
     const i=input.index,r=book.rows[i];
     const restore=input.action==='restoreOpening';
     if(!Number.isSafeInteger(i)||!r||r.day||r.paid||!!r.voided!==restore)return false;

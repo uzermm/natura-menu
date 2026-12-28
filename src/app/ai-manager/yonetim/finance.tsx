@@ -67,6 +67,7 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
               <button type="submit">Borç düzeltmesini kaydet</button>
             </form>
           </details>}
+          {owner&&!r.day&&!r.paid&&<button type="button" disabled={busy} onClick={()=>confirm(r.name+' · '+money(r.amount)+' ödeme kaydedilmeden listeden çıkarılsın mı?')&&load({action:'excludeOpening',index})}>Listeden çıkar</button>}
           {r.day&&<p>Alış {r.day} {owner&&!r.paid&&<button onClick={()=>confirm('Vadeli alış iptal edilsin mi?')&&load({action:'drop',index})}>Alışı iptal et</button>}</p>}
           {owner&&r.amount>r.paid&&<form className="cb-date" key={book.revision} onSubmit={e=>{
             e.preventDefault();const f=new FormData(e.currentTarget);
@@ -75,6 +76,9 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
           <Method/><input aria-label="Ödenen TL" name="amount" placeholder="Ödenen TL" inputMode="decimal" required/><button>Ödemeyi kaydet</button></form>}
           {book.payments.map((p,i)=>p.index===index&&<p key={i}>{p.day} · {p.method} · {money(p.amount)} {p.voided?'İptal':owner&&<button onClick={()=>confirm('Ödeme kaydı geri alınsın mı?')&&load({action:'cancel',index:i})}>Kaydı geri al</button>}</p>)}
         </details>)}
+        {owner&&mode==='Devreden borçlar'&&book.rows.some(r=>r.voided&&!r.day)&&<details><summary>Takip dışı kayıtlar</summary>
+          {book.rows.map((r,index)=>r.voided&&!r.day&&<p key={index}>{r.name} · {money(r.amount)} <button disabled={busy} onClick={()=>confirm(r.name+' listeye geri alınsın mı?')&&load({action:'restoreOpening',index})}>Listeye geri al</button></p>)}
+        </details>}
         {owner&&mode==='Devreden borçlar'&&<details open={!rows.length}><summary>Borç ekle</summary>
           <p>Her satıra önce TL tutarını, ardından farklı bir açıklama girin.</p>
           <textarea aria-label="Borç listesi" rows={8} style={{width:'100%',border:'1px solid #aaa'}} value={text} onChange={e=>edit(e.target.value)}/>

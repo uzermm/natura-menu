@@ -7,7 +7,7 @@ test('management tools share the admin shell',async({page,context})=>{
  await expect(menu).toBeVisible();
  await page.evaluate(()=>{document.body.dataset.shell='active';});
  await menu.getByRole('button',{name:'AI Manager'}).click();
- await expect(page.locator('.ai-report')).toBeVisible();
+ await expect(page.locator('.closebook h1').first()).toHaveText('Finans');
  await page.locator('.ai-nav').getByText('Veri Kapsamı',{exact:true}).click();
  await expect(page.locator('.ai-nav [aria-current="page"]')).toHaveText('Veri Kapsamı');
  await expect(menu.getByRole('button',{name:'Yönetim Merkezi'})).toHaveCount(0);
@@ -33,6 +33,7 @@ test('management tools share the admin shell',async({page,context})=>{
  await expect(page.locator('.closebook h1').first()).toHaveText('Finans');
  const activate=page.getByRole('button',{name:'Özel kapanışı etkinleştir'});
  if(await activate.isVisible())await activate.click();
+ await expect(page.getByRole('button',{name:'Hareket ekle'})).toBeVisible();
  const headers={Origin:origin};
  const password=crypto.randomUUID();
  const user={name:'Kasa',username:'kasa',role:'cashier',is_active:true,password};
@@ -46,31 +47,30 @@ test('management tools share the admin shell',async({page,context})=>{
   expect((await kiosk.request.post('/api/auth/login',{headers,data:{username:user.username,password}})).ok()).toBeTruthy();
   expect((await kiosk.request.get('/api/ai-manager/debts')).status()).toBe(403);
   expect((await kiosk.request.post('/api/ai-manager/debts',{headers,data:{action:'undo',index:0}})).status()).toBe(403);
-  const options=await (await kiosk.request.get('/api/quick-entry')).json();
-  expect(Object.keys(options)).toEqual(['day']);
-  const data={type:'pay',id:crypto.randomUUID(),method:'Nakit',choice:'PuantajDemo',day,note:'',amount:'650'};
+  expect((await kiosk.request.get('/api/quick-entry')).status()).toBe(403);
+    const data={type:'pay',id:crypto.randomUUID(),method:'Nakit',choice:'PuantajDemo',day,note:'',amount:'650'};
   expect((await kiosk.request.post('/api/quick-entry',{headers,data})).status()).toBe(403);
+  expect((await kiosk.request.post('/api/quick-entry',{headers,data:{...data,type:'expense',choice:'Gıda'}})).status()).toBe(403);
   await kiosk.goto('/admin');
-  await kiosk.getByRole('button',{name:'Hızlı Giriş',exact:true}).first().click();
+  await expect(kiosk.getByRole('button',{name:'Masalar'}).first()).toBeVisible();
+  await expect(kiosk.getByRole('button',{name:'Hızlı Giriş',exact:true})).toHaveCount(0);
   await expect(kiosk.getByRole('button',{name:'AI Manager'})).toHaveCount(0);
-  kiosk.on('dialog',d=>d.accept());
-  await expect(kiosk.getByRole('button',{name:'Gıda',exact:true})).toBeVisible();
-  await expect(kiosk.getByRole('button',{name:'Personel ücreti'})).toHaveCount(0);
   const manager=await context.newPage();
-  await manager.goto('/admin?section=spending');
   manager.on('dialog',d=>d.accept());
-  await manager.getByRole('button',{name:'Personel ücreti'}).click();
-  for(const [screen,item,amount] of [[kiosk,'Gıda','86,25'],[manager,'PuantajDemo','650']] as const){
-   await expect(screen.getByRole('button',{name:'Banka',exact:true})).toHaveCount(0);
-   await expect(screen.getByPlaceholder(/Firma veya fiş no/)).toHaveCount(0);
-   await screen.getByRole('button',{name:item,exact:true}).click();
-   await screen.getByLabel('Tutar (TL)',{exact:true}).fill(amount);
-   await screen.getByRole('button',{name:/^(Harcamayı|Ücreti) kaydet/}).click();
-   await expect(screen.getByText('Kaydedildi · '+item,{exact:false})).toBeVisible();
+  for(const [item,amount] of [['Gıda','86,25'],['PuantajDemo','650']]){
+   await manager.goto('/admin?section=spending');
+   if(item==='PuantajDemo')await manager.getByRole('button',{name:'Personel ücreti'}).click();
+   else await expect(manager.getByRole('button',{name:'Banka',exact:true})).toHaveCount(0);
+   await expect(manager.getByPlaceholder(/Firma veya fiş no/)).toHaveCount(0);
+   await manager.getByRole('button',{name:item,exact:true}).click();
+   await manager.getByLabel('Tutar (TL)',{exact:true}).fill(amount);
+   const saved=manager.waitForResponse(r=>r.url().endsWith('/api/quick-entry')&&r.request().method()==='POST');
+   await manager.getByRole('button',{name:/^(Harcamayı|Ücreti) kaydet/}).click();
+   expect((await saved).status()).toBe(200);
   }
   await manager.close();
   const updated=await (await page.request.get('/api/ai-manager/debts')).json();
-  expect(updated.expenses.at(-1)).toMatchObject({enteredBy:'kasa',amount:8625});
+  expect(updated.expenses.at(-1)).toMatchObject({enteredBy:'beyoglumutfagi@gmail.com',amount:8625});
   expect(updated.lines.at(-1)).toMatchObject({kind:'Ücret',amount:65000});
  }finally{await till.close()}
  const add=page.getByRole('button',{name:'Hareket ekle'});
@@ -100,16 +100,21 @@ test('management tools share the admin shell',async({page,context})=>{
  await expect(report).toContainText('PuantajDemo');
  await expect(page.getByRole('button',{name:'Vadeli alışlar'})).toHaveCount(0);
  const addDebt={action:'add',text:'100 TestSupplierA\n200 TestSupplierB'};
- const saveDebt=async (change:object)=>{
-   const {revision}=await (await page.request.get('/api/ai-manager/debts')).json();
-   expect((await page.request.post('/api/ai-manager/debts',{headers,data:{...change,revision}})).ok()).toBeTruthy();
- };
- await saveDebt(addDebt);
- const ledger=await (await page.request.get('/api/ai-manager/debts')).json();
- const index=ledger.rows.length-2;
- await saveDebt({action:'pay',day,index,method:'Nakit',amount:'100'});
- await saveDebt({action:'pay',day,index:index+1,method:'Kart',amount:'50'});
+ for(const action of ['add','excludeOpening','restoreOpening']){
+   expect((await page.request.post('/api/ai-manager/debts',{headers,data:{...addDebt,action}})).status()).toBe(403);
+ }
+ // Existing balances are read-only fixtures because creation is disabled.
+ await page.route('**/api/ai-manager/debts?day=*',async route=>{
+   const response=await route.fetch();
+   const ledger=await response.json();
+   await route.fulfill({response,json:{...ledger,order:[1,0],rows:[
+     {name:'TestSupplierA',amount:10000,paid:10000},
+     {name:'TestSupplierB',amount:20000,paid:5000,color:'red'}
+   ]}});
+ });
  await page.getByRole('button',{name:'Devreden borçlar'}).click();
+ await expect(page.locator('summary').filter({hasText:'TestSupplierB'})).toContainText('Acil');
+ await expect(page.getByText(/Takip dışı kayıtlar|Borç ekle/)).toHaveCount(0);
  await expect(page.locator('summary').filter({hasText:'TestSupplierB'})).toContainText('150');
  await expect(page.getByText(/TestSupplierA/)).toHaveCount(0);
  expect(context.pages()).toHaveLength(1);

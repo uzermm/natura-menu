@@ -20,6 +20,7 @@ export function readBook(d:DatabaseSync):Book{
     const event=JSON.parse(Buffer.concat([dec.update(raw.subarray(28)),dec.final()]).toString());
     if(event.line)book.lines.push(event.line);
     else if(event.undo!==undefined)book.lines[event.undo].voided=true;
+    else if(event.restoreOpening!==undefined)book.rows[event.restoreOpening].voided=false;
     else if(event.drop!==undefined)book.rows[event.drop].voided=true;
     else if(event.expense)book.expenses.push(event.expense);
     else if(event.reverse!==undefined)book.expenses[event.reverse].voided=true;
@@ -46,7 +47,12 @@ export function record(d:DatabaseSync,input:{kind?:string;start?:string;end?:str
   if(book.revision!==input.revision)return false;
   let event;
   const methodOK=['Nakit','Kart','Banka'].includes(input.method??'');
-  if(input.action==='undo'||input.action==='drop'){
+  if(input.action==='excludeOpening'||input.action==='restoreOpening'){
+    const i=input.index,r=book.rows[i];
+    const restore=input.action==='restoreOpening';
+    if(!Number.isSafeInteger(i)||!r||r.day||r.paid||!!r.voided!==restore)return false;
+    event=restore?{restoreOpening:i}:{drop:i};
+  }else if(input.action==='undo'||input.action==='drop'){
     const i=input.index;
     if(!Number.isSafeInteger(i))return false;
     if(input.action==='drop'){

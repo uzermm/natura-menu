@@ -67,7 +67,10 @@ export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;o
           <div className="cb-fields">{labels.map((name,i)=><label key={name}>{name} (TL)
             <input inputMode="decimal" maxLength={16} value={values[i]} placeholder="0,00" required={adjust} disabled={busy}
             onChange={e=>setValues(values.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div>
-          <label>Not (isteğe bağlı)<input value={note} disabled={busy} maxLength={140} onChange={e=>setNote(e.target.value)}/></label>
+          <label style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:6,marginTop:16,marginBottom:12}}>
+            <span>Not (isteğe bağlı)</span>
+            <input style={{width:'100%',minWidth:0,boxSizing:'border-box'}} value={note} disabled={busy} maxLength={140} onChange={e=>setNote(e.target.value)}/>
+          </label>
           <p>{valid?(adjust?'Yeni toplam ':'Eklenecek ')+money(added):'Tutar örneği 1.250,50'}</p>
           <button className="cb-save" disabled={busy||selected!==day||!valid||(!adjust&&!added)}>{adjust?'Düzeltmeyi kaydet':'Hareket ekle'}</button>
         </form>}

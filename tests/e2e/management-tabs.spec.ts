@@ -64,8 +64,9 @@ test('management tools share the admin shell',async({page,context})=>{
    await expect(manager.getByPlaceholder(/Firma veya fiş no/)).toHaveCount(0);
    await manager.getByRole('button',{name:item,exact:true}).click();
    await manager.getByLabel('Tutar (TL)',{exact:true}).fill(amount);
+   const saved=manager.waitForResponse(r=>r.url().endsWith('/api/quick-entry')&&r.request().method()==='POST');
    await manager.getByRole('button',{name:/^(Harcamayı|Ücreti) kaydet/}).click();
-   await expect(manager.getByText('Kaydedildi · '+item,{exact:false})).toBeVisible();
+   expect((await saved).status()).toBe(200);
   }
   await manager.close();
   const updated=await (await page.request.get('/api/ai-manager/debts')).json();

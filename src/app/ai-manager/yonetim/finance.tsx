@@ -17,7 +17,6 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
       if(data){
         const result=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,revision:book?.revision})});
         if(!result.ok){warn('Kayıt reddedildi. Tutar, tarih, çakışan mesai veya tekrar eden kayıtları kontrol edin. Gerekirse yenileyin.');return;}
-        edit('');
       }
       const r=await fetch(url+'?day='+date,{cache:'no-store'});
       if(!r.ok)throw Error();

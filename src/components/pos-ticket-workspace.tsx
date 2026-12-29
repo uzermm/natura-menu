@@ -16,7 +16,7 @@ import { paymentLabels,ticketLabel,serviceLabels,type PaymentMethod,type PosSumm
 import type { PosCommand } from '@/lib/pos-core';
 import {saveDraft,clearDraft,type OrderDraft} from '@/lib/order-draft';
 import { groupLines,lineKey,type GroupedLine } from '@/lib/pos-lines';
-import {api} from '@/lib/client';
+import {AccountSlip} from './pos-accounts';
 
 type Props={backLabel?:string;onAccountsChange:()=>Promise<void>;ticket:Ticket;categories:Category[];accounts:PosSummary['accounts'];tableCount:number;openTickets:Ticket[];calls:WaiterCall[];onResolveCall:(id:string)=>Promise<void>;role:'admin'|'cashier'|'waiter';busy:boolean;connected:boolean;error:string;onBack:()=>void;dayId:string;initialDraft?:OrderDraft|null;onCommand:(command:PosCommand,requestId?:string)=>Promise<Ticket>};
 type Tool='reopen'|'history'|'move'|'payment'|'items'|'account'|'payments'|null;
@@ -25,8 +25,8 @@ const date=(value:string)=>new Date(value).toLocaleString('tr-TR',{timeZone:'Eur
 export function PosTicketWorkspace({ticket:t,categories,accounts,tableCount,openTickets,calls,onResolveCall,role,busy,connected,error,onBack,onCommand,dayId,initialDraft,onAccountsChange,backLabel}:Props){
  const isAccount=!!t.linked_account_id,isQuick=!t.organization_id&&!isAccount&&t.service_type!=='table',draft=t.number===0;
  const linkedAccount=accounts.find(a=>a.id===t.linked_account_id);
- const [oldReceipts,setOldReceipts]=useState<{ticket:Ticket;remaining:number}[]>([]),[receiptError,setReceiptError]=useState('');
- useEffect(()=>{if(!t.linked_account_id)return;let stopped=false;void api<{ticket:Ticket;remaining:number}[]>(`/api/pos/accounts?outstanding=${encodeURIComponent(t.linked_account_id)}`,undefined,'GET').then(rows=>{if(!stopped){setOldReceipts(rows);setReceiptError('');}}).catch(e=>{if(!stopped)setReceiptError(e.message);});return()=>{stopped=true;};},[t.linked_account_id,linkedAccount?.balance]);
+
+
  const [quickName,setQuickName]=useState(initialDraft?.quickName??t.account_name),[quickType,setQuickType]=useState<'counter'|'takeaway'>(initialDraft?.quickType??(t.service_type==='takeaway'?'takeaway':'counter'));
  const previousMeta=useRef({name:t.account_name,type:t.service_type});
  useEffect(()=>{const previous=previousMeta.current;setQuickName(value=>value.trim()===previous.name.trim()?t.account_name:value);setQuickType(value=>value===previous.type?(t.service_type==='takeaway'?'takeaway':'counter'):value);previousMeta.current={name:t.account_name,type:t.service_type};},[t.account_name,t.service_type]);
@@ -104,8 +104,8 @@ export function PosTicketWorkspace({ticket:t,categories,accounts,tableCount,open
    <aside aria-label="Adisyon ve ödeme" className="col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col overflow-hidden border-l-2 border-t border-[#cbd8c5] bg-[#f5f8f1] lg:col-auto lg:row-auto lg:border-t-0 lg:shadow-[-4px_0_12px_-8px_#305c3e40]">
     <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-[#d5e0cf] bg-[#eaf1e4] px-2 lg:h-auto lg:px-3 lg:py-2.5"><div className="flex min-w-0 items-center gap-2"><ShoppingBag size={17} className="shrink-0 text-[#6d8859]"/><h2 className="text-xs font-bold lg:text-sm">Siparişler</h2><span className="rounded-full bg-[#f0f3eb] px-2 py-0.5 text-[10px] font-bold text-[#7c8b70]">{count} ürün</span></div>{cashier&&!draft&&<a href={draft?'#':`/admin/adisyon/${t.id}`} onClick={event=>receipt(event)} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#64834d] underline underline-offset-4">Önizle</a>}</div>
     <div ref={orderScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-1 lg:px-3 lg:py-2">
-     {receiptError&&<p role="alert" className="p-2 text-xs text-red-700">Önceki fişler yüklenemedi: {receiptError}</p>}
-     {isAccount&&oldReceipts.length>0&&<section className="mb-2 space-y-1 rounded-lg border bg-amber-50/40 p-2"><h3 className="text-[10px] font-bold">Önceki fişlerden kalan borç</h3>{oldReceipts.map(({ticket:old,remaining})=><details open key={old.id} className="border-t pt-1"><summary className="cursor-pointer text-[10px] font-semibold">#{old.number} · {money(remaining)} kalan</summary>{groupLines(old.lines).filter(l=>!l.voided_at).map(l=><p key={l.id} className="flex justify-between gap-1 text-[10px]"><span>{l.quantity}× {l.name}{l.variant&&` · ${l.variant}`}</span><span className="shrink-0">{money(l.quantity*l.unit_price)}</span></p>)}</details>)}<button className="text-[10px] font-bold underline" onClick={()=>setTool('history')}>Önceki bakiye için tahsilat al</button></section>}
+
+     {t.linked_account_id&&<AccountSlip key={t.linked_account_id} id={t.linked_account_id} balance={linkedAccount?.balance} onCollect={()=>setTool('history')}/>} 
      <PosOrderLines protectedQuote={!!t.organization_id} onNote={setEditingLine} lines={grouped} open={open} cashier={cashier} disabled={disabled} onQuantity={changeQuantity} onRemove={line=>{if(line.pending_quantity)setPending(old=>old.filter(l=>lineKey(l)!==lineKey(line)));else{setLocalError('');setVoiding(line);}}}/>
     </div>
     <form className="flex shrink-0 items-center gap-1 border-t bg-white px-1 py-1 lg:px-2 lg:py-1.5" onSubmit={event=>{event.preventDefault();void run(noteCommand());}}><NotebookPen size={14} className="shrink-0 text-[#91a084]"/><Input aria-label={isAccount?'Cari sipariş notu':isQuick?'Sipariş notu':'Masa notu'} placeholder={isAccount?'Cari sipariş notu…':isQuick?'Sipariş notu…':'Masa notu…'} value={tableNote} onChange={event=>setTableNote(event.target.value)} maxLength={500} readOnly={!open} disabled={disabled} className="h-7 min-w-0 flex-1 rounded-lg lg:h-9 border-0 bg-[#f6f8f2] px-2 text-xs shadow-none"/>{open&&<button type="submit" aria-label="Notu kaydet" disabled={disabled||!noteDirty} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#527240] lg:h-9 lg:w-8 disabled:opacity-25"><Check size={15}/></button>}</form>

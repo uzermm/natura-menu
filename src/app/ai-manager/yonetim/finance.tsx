@@ -64,6 +64,19 @@ export function Finance({owner,day:initialDay,today,children}:{children:ReactNod
             </select></label>
           </div>}
           <p>Başlangıç {money(r.amount)} · Ödenen {money(r.paid)}</p>
+          {owner&&!r.day&&<details key={'rename'+book.revision}>
+            <summary>Adı düzenle</summary>
+            <form className="cb-date" onSubmit={e=>{
+              e.preventDefault();
+              const text=String(new FormData(e.currentTarget).get('text')??'').trim();
+              if(!text||text===r.name){warn('Farklı bir ad girin.');return;}
+              if(book.rows.some((other,i)=>i!==index&&!other.voided&&other.paid<other.amount&&other.name.toLocaleLowerCase('tr-TR')===text.toLocaleLowerCase('tr-TR'))){warn('Bu ad başka bir açık borçta kullanılıyor.');return;}
+              if(confirm(r.name+' → '+text+' olarak değiştirilsin mi?'))void load({action:'renameOpening',index,text});
+            }}>
+              <label>Borç adı<input name="text" defaultValue={r.name} maxLength={100} required/></label>
+              <button type="submit">Adı kaydet</button>
+            </form>
+          </details>}
           {owner&&!r.day&&<details key={'correct'+book.revision}>
             <summary>Başlangıç borcunu düzelt</summary>
             <form className="cb-date" onSubmit={e=>{

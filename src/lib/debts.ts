@@ -7,7 +7,7 @@ import type {DatabaseSync} from 'node:sqlite';
 
 type Payment={method?:string;index:number;amount:number;day:string;voided?:boolean};
 type Expense={enteredBy?:string;requestId?:string;day:string;category:string;amount:number;note:string;method:string;voided?:boolean};
-export type Book={order?:number[];lines:Line[];expenses:Expense[];revision:number;rows:{color?:"red"|"yellow";day?:string;due?:string;voided?:boolean;name:string;amount:number;paid:number}[];payments:Payment[]};
+export type Book={inactiveStaff?:string[];order?:number[];lines:Line[];expenses:Expense[];revision:number;rows:{color?:"red"|"yellow";day?:string;due?:string;voided?:boolean;name:string;amount:number;paid:number}[];payments:Payment[]};
 export function readBook(d:DatabaseSync):Book{
   const book:Book={lines:[],expenses:[],revision:0,rows:[],payments:[]};
   if(!d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_debts'").get())return book;
@@ -18,6 +18,12 @@ export function readBook(d:DatabaseSync):Book{
     dec.setAAD(Buffer.from('debts-v1:'+book.revision));
     dec.setAuthTag(raw.subarray(12,28));
     const event=JSON.parse(Buffer.concat([dec.update(raw.subarray(28)),dec.final()]).toString());
+    if(event.staffStatus){
+      const key=staffKey(event.staffStatus.name);
+      const inactive=new Set(book.inactiveStaff??[]);
+      if(event.staffStatus.active)inactive.delete(key);else inactive.add(key);
+      book.inactiveStaff=[...inactive];
+    }
     if(event.priority){
       const {order,index,color}=event.priority;
       book.order=order;
@@ -87,8 +93,17 @@ export function record(d:DatabaseSync,input:{position?:number;color?:string;kind
   }else if(input.action==='staff'){
     if(typeof input.note!=='string'||typeof input.day!=='string'||!validDay(input.day))return false;
     const name=input.note.trim().replace(/\s+/g,' ');
-    if(!name||name.length>120||name.includes(',')||book.lines.some(l=>!l.voided&&['Personel','Tarife'].includes(l.kind)&&staffKey(l.name)===staffKey(name)))return false;
-    event={line:{name,day:input.day,kind:'Personel',amount:0,method:''}};
+    if(!name||name.length>120||name.includes(',')||/[\x00-\x1f\x7f]/.test(input.note)||staffKey(name)===staffKey('Ekstra personel'))return false;
+    const exists=book.lines.some(l=>!l.voided&&['Personel','Tarife'].includes(l.kind)&&staffKey(l.name)===staffKey(name));
+    if(exists&&!(book.inactiveStaff??[]).includes(staffKey(name)))return false;
+    event={line:{name,day:input.day,kind:'Personel',amount:0,method:''},staffStatus:{name,active:true,stamp:new Date().toISOString()}};
+  }else if(input.action==='removeStaff'){
+    if(typeof input.note!=='string')return false;
+    const name=input.note.trim().replace(/\s+/g,' '),key=staffKey(name);
+    if(!name||name.length>120||(book.inactiveStaff??[]).includes(key)||
+      !book.lines.some(l=>!l.voided&&['Personel','Tarife'].includes(l.kind)&&staffKey(l.name)===key))return false;
+    // A roster change must never void rates, shifts, payments, or their historical indices.
+    event={rows:[],staffStatus:{name,active:false,stamp:new Date().toISOString()}};
   }else if(input.action==='rates'){
     const {day,unit,text}=input;
     const amount=typeof input.amount==='string'?cents(input.amount):null;

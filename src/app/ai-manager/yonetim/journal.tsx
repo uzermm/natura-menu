@@ -101,12 +101,7 @@ export function Journal({today,book,day,mode,owner,load}:{today:string;book:Ledg
           {r.voided?'İptal':owner&&<button type="button" onClick={()=>confirm(r.day+' · '+r.label+' · '+money(r.amount)+' geri alınsın mı?')&&load({action:r.action,index:r.index})}>Geri al</button>}
         </div>)}
       </>}
-      {owner&&<details key={'staff'+book.revision}><summary>Personel ekle</summary>
-       <form onSubmit={e=>{e.preventDefault();load({action:'staff',day,note:new FormData(e.currentTarget).get('note')})}}>
-        <label>Adı<input name="note" required maxLength={120}/></label>
-        <button className="cb-save">İsmi kaydet</button>
-       </form>
-      </details>}
+
     </section>
   </>;
 }

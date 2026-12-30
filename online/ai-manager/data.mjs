@@ -32,19 +32,43 @@ function sum(target,row){
  }
  target.count+=row.count;for(const key of amountKeys)target[key]=target[key]===null||row[key]===null?null:target[key]+row[key];return target;}
 export function cafeFacts(d,start,end,onLine){
- const params=[start,end],scope="t.status='closed' AND t.merged_into IS NULL AND t.closed_at>=? AND t.closed_at<?";
+ const has=(table,col)=>d.prepare('PRAGMA table_info('+table+')').all().some(r=>r.name===col);
+ const linked=has('pos_tickets','linked_account_id')?'t.linked_account_id IS NOT NULL':'0';
+ const transferred=has('pos_payments','method')?"EXISTS(SELECT 1 FROM pos_payments cp WHERE cp.ticket_id=t.id AND cp.method='account')":"0";
+ const credit=has('pos_lines','created_at')?'('+linked+' OR '+transferred+')':'0';
+ const stamp=credit==='0'?'t.closed_at':'COALESCE(x.created_at,t.closed_at)';
+ const params=[start,end,start,end],scope=`t.merged_into IS NULL AND (
+ (t.status='closed' AND t.closed_at>=? AND t.closed_at<? AND NOT ${credit})
+ OR (t.status IN ('open','closed') AND ${credit} AND EXISTS(
+ SELECT 1 FROM pos_lines x WHERE x.ticket_id=t.id AND x.voided_at IS NULL AND ${stamp}>=? AND ${stamp}<?)))`;
  const count=Number(d.prepare('SELECT COUNT(*) AS n FROM pos_tickets t WHERE '+scope).get(...params).n);if(count>50000)throw Error('RANGE_TOO_LARGE');
- const lines=d.prepare('SELECT l.ticket_id,l.id,l.item_id,l.name,l.variant,l.unit_price,l.quantity FROM pos_lines l JOIN pos_tickets t ON t.id=l.ticket_id WHERE l.voided_at IS NULL AND '+scope+' ORDER BY l.ticket_id,l.id LIMIT 100001').all(...params);if(lines.length>100000)throw Error('RANGE_TOO_LARGE');
+ const lines=d.prepare('SELECT '+(credit==='0'?'t.closed_at':'l.created_at')+' AS sold_at,l.ticket_id,l.id,l.item_id,l.name,l.variant,l.unit_price,l.quantity FROM pos_lines l JOIN pos_tickets t ON t.id=l.ticket_id WHERE l.voided_at IS NULL AND '+scope+' ORDER BY l.ticket_id,l.id LIMIT 100001').all(...params);if(lines.length>100000)throw Error('RANGE_TOO_LARGE');
  const byTicket=new Map();for(const l of lines){if(!byTicket.has(l.ticket_id))byTicket.set(l.ticket_id,[]);byTicket.get(l.ticket_id).push(l);}
  const refundMap=new Map(d.prepare("SELECT p.ticket_id,SUM(a.amount) AS amount FROM pos_payment_adjustments a JOIN pos_payments p ON p.id=a.payment_id JOIN pos_tickets t ON t.id=p.ticket_id WHERE a.kind='refund' AND "+scope+' GROUP BY p.ticket_id').all(...params).map(r=>[r.ticket_id,Number(r.amount)]));
  const allocations=d.prepare('SELECT p.ticket_id,i.line_id,SUM(r.amount) AS amount FROM pos_refund_items r JOIN pos_payment_items i ON i.id=r.allocation_id JOIN pos_payments p ON p.id=i.payment_id JOIN pos_tickets t ON t.id=p.ticket_id WHERE '+scope+' GROUP BY p.ticket_id,i.line_id').all(...params),allocated=new Map();for(const r of allocations){if(!allocated.has(r.ticket_id))allocated.set(r.ticket_id,new Map());allocated.get(r.ticket_id).set(r.line_id,Number(r.amount));}
  const tickets=[],products=[];
- for(const t of d.prepare('SELECT t.id,t.closed_at,t.service_type,t.discount FROM pos_tickets t WHERE '+scope+' ORDER BY t.closed_at,t.id').iterate(...params)){
+ for(const t of d.prepare('SELECT t.id,t.closed_at,t.service_type,t.discount,'+credit+' AS credit FROM pos_tickets t WHERE '+scope+' ORDER BY t.closed_at,t.id').iterate(...params)){
   const rows=byTicket.get(t.id)||[],weights=rows.map(l=>Number(l.unit_price)*Number(l.quantity)),gross=weights.reduce((a,b)=>a+b,0),discount=integer(Number(t.discount)),valid=discount!==null&&discount<=gross,refund=refundMap.get(t.id)||0,known=allocated.get(t.id)||new Map(),complete=[...known.values()].reduce((a,b)=>a+b,0)===refund;
-  const date=cafeDay(new Date(t.closed_at)),h=hour(t.closed_at),channel='CAFE_'+String(t.service_type).toUpperCase(),net=valid?gross-discount-refund:null;
-  tickets.push({date,hour:h,channel,count:1,quantity:rows.reduce((a,l)=>a+Number(l.quantity),0),gross,discount:valid?discount:null,after_discount:valid?gross-discount:null,refund,net});
+  const channel='CAFE_'+String(t.service_type).toUpperCase(),net=valid?gross-discount-refund:null;
+  const date=t.credit?null:cafeDay(new Date(t.closed_at)),h=t.credit?null:hour(t.closed_at);
+  if(!t.credit)tickets.push({date,hour:h,channel,count:1,quantity:rows.reduce((a,l)=>a+Number(l.quantity),0),gross,discount:valid?discount:null,after_discount:valid?gross-discount:null,refund,net});
   const discounts=valid?allocate(discount,weights):rows.map(()=>null);
-  rows.forEach((l,i)=>{const returned=complete?(known.get(l.id)||0):null;products.push({product_id:String(l.item_id),name:String(l.name),variant:String(l.variant||''),channel,quantity:Number(l.quantity),gross:weights[i],discount:discounts[i],after_discount:discounts[i]===null?null:weights[i]-discounts[i],refund:returned,net:discounts[i]===null||returned===null?null:weights[i]-discounts[i]-returned,count:1,quality:!valid?'INVALID_DISCOUNT':!complete?'REFUND_NOT_ALLOCATED':discount>0&&rows.length>1?'DISCOUNT_PROPORTIONAL':'EXACT'});onLine?.({...products.at(-1),date,hour:h,key:t.id});});
+  const hours=new Map();
+
+  rows.forEach((l,i)=>{
+   const at=t.credit?(l.sold_at||t.closed_at):t.closed_at;
+   if(t.credit&&(!at||at<start||at>=end))return;
+   const date=cafeDay(new Date(at)),h=hour(at);
+   if(t.credit){
+    const key=date+'-'+h;
+    const slot=hours.get(key)||{date,hour:h,channel,count:1,quantity:0,gross:0,discount:valid?0:null,after_discount:valid?0:null,refund:0,net:valid?0:null};
+    slot.quantity+=Number(l.quantity);slot.gross+=weights[i];
+    if(complete)slot.refund+=known.get(l.id)||0;else slot.refund=null;
+    if(valid){slot.discount+=discounts[i];slot.after_discount=slot.gross-slot.discount;slot.net=complete?slot.after_discount-slot.refund:null;}
+    hours.set(key,slot);
+   }
+   const returned=complete?(known.get(l.id)||0):null;products.push({product_id:String(l.item_id),name:String(l.name),variant:String(l.variant||''),channel,quantity:Number(l.quantity),gross:weights[i],discount:discounts[i],after_discount:discounts[i]===null?null:weights[i]-discounts[i],refund:returned,net:discounts[i]===null||returned===null?null:weights[i]-discounts[i]-returned,count:1,quality:!valid?'INVALID_DISCOUNT':!complete?'REFUND_NOT_ALLOCATED':discount>0&&rows.length>1?'DISCOUNT_PROPORTIONAL':'EXACT'});onLine?.({...products.at(-1),date,hour:h,key:t.id});});
+  for(const slot of hours.values())tickets.push(slot);
  }
  return {tickets,products};
 }
@@ -82,8 +106,8 @@ export function readReport(q,env=process.env,combineDays=false,onLine){
   onlineOrders=[...new Map(onlineOrders.filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o])).values()];
   const retained=onlineOrders.filter(o=>!o.test&&day(o.createdAt)),delivered=retained.filter(o=>o.status==='Delivered'),dates=delivered.map(o=>Number(o.createdAt)).sort((a,b)=>a-b),successes=Object.values(states).map(s=>Number(s?.lastSuccess)).filter(s=>Number.isFinite(s)&&s>0);
   const coverage={cafe:{earliest:c.earliest||null,latest:c.latest||null,retained_sales:Number(c.count),last_activity:lastEvent},online:{available:onlineAvailable,earliest:dates.length?new Date(dates[0]).toISOString():null,latest:dates.length?new Date(dates.at(-1)).toISOString():null,retained_orders:retained.length,retained_delivered:delivered.length,last_success:successes.length?new Date(Math.min(...successes)).toISOString():null,failures:Object.values(states).filter(s=>s?.state!=='ok').length}};
-  warnings.push('Kaynakta saklanan veriler raporlanır; ilk ve son tarih aradaki kayıtların eksiksiz olduğunu kanıtlamaz. Kafe tarihi kapanış, online tarihi sipariş oluşum günüdür. Saat dilimi Europe/Istanbul. 23.12.2026 itibarıyla 05.00 öncesi kafe adisyonları önceki güne yazılır. Saatler gerçek işlem saatidir. Online tarihler takvim günüdür. Para birimi TRY; API tutarları kuruştur.');
-  warnings.push('Açık adisyonlar, birleştirilen kaynak adisyonlar, iptal satırları ve teslim edilmemiş/test online siparişler satış toplamına dahil değildir. Satış tahsilat veya kâr değildir.');
+  warnings.push('Kaynakta saklanan veriler raporlanır; ilk ve son tarih aradaki kayıtların eksiksiz olduğunu kanıtlamaz. Cari satış tarihi ürün girişidir. Diğer kafe satışlarında tarih kapanış, online tarihi sipariş oluşum günüdür. Saat dilimi Europe/Istanbul. 23.12.2026 itibarıyla 05.00 öncesi kafe adisyonları önceki güne yazılır. Saatler gerçek işlem saatidir. Online tarihler takvim günüdür. Para birimi TRY; API tutarları kuruştur.');
+  warnings.push('Cari hesaplar hariç açık adisyonlar, birleştirilen kaynak adisyonlar, iptal satırları ve teslim edilmemiş/test online siparişler satış toplamına dahil değildir. Satış tahsilat veya kâr değildir.');
   if(!onlineAvailable)warnings.push('Online veri kaynağı erişilebilir değil. Online toplamı sıfır olarak yorumlamayın.');
   if(!coverage.online.last_success)warnings.push('Online son başarılı güncelleme zamanı mevcut değil.');
   warnings.push('Online geçmiş yaklaşık son 30 günle sınırlı olabilir. Online ürün kimliği ve ürün bazlı indirim/iade/net tutar bilinmiyorsa alan boş kalır. Online günlük/saatlik indirim sonrası tutar hakediş veya iade sonrası net ciro değildir.');

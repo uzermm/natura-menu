@@ -39,7 +39,7 @@ export function PosAccounts({accounts,onChange,onTicket,onOrder,initialSelected=
 }
 function CollectionForm({account,busy,error,onSave}:{account:Account;busy:boolean;error:string;onSave:(data:{amount:number;method:string;note:string;request_id:string})=>Promise<void>}){const request=useRef({payload:'',id:''});return <form className="space-y-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),data={amount:Math.round(Number(String(fd.get('amount')).replace(',','.'))*100),method:String(fd.get('method')),note:String(fd.get('note'))};const payload=JSON.stringify(data);if(request.current.payload!==payload)request.current={payload,id:crypto.randomUUID()};void onSave({...data,request_id:request.current.id});}}><div className="space-y-2"><Label htmlFor="collect-amount">Tahsilat tutarı (₺)</Label><Input id="collect-amount" name="amount" inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" defaultValue={String(account.balance/100)} required/></div><select name="method" aria-label="Tahsilat yöntemi" className="min-h-11 w-full rounded-xl border bg-white px-3 text-sm">{(['cash','card','meal_card'] as const).map(m=><option key={m} value={m}>{paymentLabels[m]}</option>)}</select><Textarea name="note" aria-label="Tahsilat notu" placeholder="Tahsilat notu (isteğe bağlı)" maxLength={500}/>{error&&<p role="alert" className="text-sm text-red-700">{error}</p>}<Button disabled={busy} className="h-12 w-full">Tahsilatı kaydet</Button></form>;}
 
-export function AccountSlip({id,balance,onCollect}:{id:string;balance?:number;onCollect?:()=>void}){
+export function AccountSlip({id,balance,onCollect,current}:{current?:Ticket["lines"];id:string;balance?:number;onCollect?:()=>void}){
  const [rows,setRows]=useState<{ticket:Ticket;remaining:number}[]>();
  const [failed,fail]=useState(false);
  const [retry,reload]=useState(0);
@@ -53,8 +53,8 @@ export function AccountSlip({id,balance,onCollect}:{id:string;balance?:number;on
  },[id,balance,retry]);
  if(failed)return <p role="alert">Cari fiş yüklenemedi. <button type="button" onClick={()=>reload(n=>n+1)}>Tekrar dene</button></p>;
  if(!rows)return <p className="text-xs">Cari fiş yükleniyor…</p>;
- if(!rows.length)return null;
- const lines=groupLines(rows.flatMap(r=>r.ticket.lines).filter(l=>!l.voided_at));
+ if(!rows.length&&!current)return null;
+ const lines=groupLines(rows.flatMap(r=>r.ticket.lines).concat(current??[]).filter(l=>!l.voided_at));
  const remaining=rows.reduce((s,r)=>s+r.remaining,0);
  const gross=lines.reduce((s,l)=>s+l.unit_price*l.quantity,0);
  return <section className="mb-2 rounded-xl border bg-white p-3 text-xs">
@@ -63,8 +63,8 @@ export function AccountSlip({id,balance,onCollect}:{id:string;balance?:number;on
    <span>{l.quantity} × {l.name}{l.variant&&' · '+l.variant}{l.note&&' · '+l.note}</span>
    <span className="shrink-0">{money(l.quantity*l.unit_price)}</span>
   </div>)}
-  {gross!==remaining&&<p className="mt-2">Ödeme ve indirim öncesi ürün toplamı {money(gross)}</p>}
-  <p className="border-t pt-2 font-bold">Fişlerden kalan {money(remaining)}</p>
-  {onCollect&&<button type="button" className="mt-2 font-bold underline" onClick={onCollect}>Önceki bakiye için tahsilat al</button>}
+  {gross!==(current?balance:remaining)&&<p className="mt-2">Ödeme ve indirim öncesi ürün toplamı {money(gross)}</p>}
+  {!current&&<p className="border-t pt-2 font-bold">Fişlerden kalan {money(remaining)}</p>}
+  {onCollect&&<button type="button" className="mt-2 font-bold underline" onClick={onCollect}>Hesap hareketleri ve tahsilat</button>}
  </section>;
 }

@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 const origin='http://127.0.0.1:'+(process.env.E2E_PORT||'3124');
-test('organization panel calculates example, saves, survives reload, and fits desktop/mobile',async({page,browser})=>{
+test('organization agenda saves without quote controls, survives reload, and fits desktop/mobile',async({page,browser})=>{
  const login=await page.request.post('/api/auth/login',{headers:{Origin:origin},data:{username:'beyoglumutfagi@gmail.com',password:process.env.E2E_PASSWORD||'natura-e2e-local-12345'}});expect(login.ok()).toBeTruthy();
  const guest=await browser.newContext({baseURL:origin});try{expect((await guest.request.get('/api/organizations')).status()).toBe(401);}finally{await guest.close();}
  await page.setViewportSize({width:1440,height:900});await page.goto('/admin?section=organizations');await expect(page.getByRole('heading',{name:'Organizasyonlar',exact:true})).toBeVisible();
@@ -8,11 +8,13 @@ test('organization panel calculates example, saves, survives reload, and fits de
  await page.getByRole('button',{name:'Yeni Organizasyon'}).click();const dialog=page.getByRole('dialog');
  await expect(page.getByRole('button',{name:'Fiyat Şablonları',exact:true})).toHaveCount(0);await expect(dialog.getByLabel('Başlık / Organizasyon Adı')).toHaveCount(0);await expect(dialog.getByLabel('Müşterinin Getirecekleri')).toHaveCount(0);await expect(dialog.getByLabel('Kişi Baremine Göre Ücret')).toHaveCount(0);await expect(dialog.getByLabel('Durum',{exact:true})).toHaveCount(0);await expect(dialog.getByLabel('İndirim',{exact:true})).toHaveCount(0);await expect(dialog.getByLabel('İndirim Türü',{exact:true})).toHaveCount(0);await expect(dialog.getByLabel('Ekstra Tüketimler / Teklife Dahil Olmayanlar',{exact:true})).toHaveCount(0);
  for(const label of ['Çocuk','Yetişkin','Telefon Numarası','Bitiş Saati'])await expect(dialog.getByLabel(label,{exact:true})).toHaveCount(0);
- for(const label of ['Servis / Organizasyon Bedeli (TL)']){const input=dialog.getByLabel(label,{exact:true});await expect(input).toHaveValue('');await input.fill('25');await input.fill('');await expect(input).toHaveValue('');}
- await dialog.getByLabel('Müşteri Adı',{exact:true}).fill('Ahmet Bey E2E');await dialog.getByLabel('Servis / Organizasyon Bedeli (TL)').fill('5000');
- await dialog.getByRole('button',{name:'Özel Menü / Ek Hizmet'}).click();await dialog.getByLabel('Menü / Paket',{exact:true}).fill('Çocuk Menüsü');await dialog.getByLabel('Adet',{exact:true}).fill('10');await dialog.getByLabel('Birim TL',{exact:true}).fill('300');
- for(const [label,value] of [['Adet','10'],['Birim TL','300']]){const input=dialog.getByLabel(label,{exact:true});await input.fill('');await expect(input).toHaveValue('');await input.pressSequentially(value);await expect(input).toHaveValue(value);}
- await expect(dialog.getByText(/Teklif.*8.000/)).toBeVisible();await dialog.getByRole('button',{name:'Organizasyonu Kaydet'}).click();await expect(dialog).not.toBeVisible();await expect(page.getByRole('button').filter({hasText:'Ahmet Bey E2E'}).first()).toBeVisible();
+ await expect(dialog.getByRole('heading',{name:'Teklif Hesaplama',exact:true})).toHaveCount(0);
+ await expect(dialog.getByLabel('Servis / Organizasyon Bedeli (TL)',{exact:true})).toHaveCount(0);
+ await expect(dialog.getByRole('combobox',{name:'Menüden ürün ekle'})).toHaveCount(0);
+ await expect(dialog.getByRole('button',{name:'Özel Menü / Ek Hizmet'})).toHaveCount(0);
+ await dialog.getByLabel('Müşteri Adı',{exact:true}).fill('Ahmet Bey E2E');
+ await dialog.getByLabel('Organizasyon Notları (isteğe bağlı)',{exact:true}).fill('10 çocuk, pasta müşteri tarafından getirilecek.');
+ await dialog.getByRole('button',{name:'Organizasyonu Kaydet'}).click();await expect(dialog).not.toBeVisible();await expect(page.getByRole('button').filter({hasText:'Ahmet Bey E2E'}).first()).toBeVisible();
  await page.reload();await expect(page.getByRole('button').filter({hasText:'Ahmet Bey E2E'}).first()).toBeVisible();
  await page.setViewportSize({width:390,height:844});await expect(page.getByRole('heading',{name:'Organizasyonlar',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.getByRole('button',{name:'Yeni Organizasyon'}).click();expect(await page.getByRole('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.getByRole('dialog').getByLabel('Müşteri Adı',{exact:true}).fill('Mobil Test');await page.keyboard.press('Escape');
@@ -24,6 +26,11 @@ test('organization has no deposit controls; linked POS accepts extras and settle
  expect((await page.request.post('/api/organizations',{headers,data:{organization:v}})).ok()).toBeTruthy();await page.setViewportSize({width:1440,height:1000});await page.goto('/admin?section=organizations');await page.getByRole('button').filter({hasText:'Kapora E2E'}).first().click();
  await expect(page.getByRole('button',{name:'Kapora Tahsil Et',exact:true})).toHaveCount(0);await expect(page.getByLabel('Kapora Tutarı (TL)')).toHaveCount(0);
  const before=await(await page.request.get('/api/organizations?id='+v.id)).json();const denied=await page.request.post('/api/organizations',{headers,data:{action:'deposit',request_id:crypto.randomUUID(),id:v.id,version:1,ticketVersion:null,day_id:before.day_id,amount:200000,method:'cash'}});expect(denied.status()).toBe(410);
+ // Updating agenda details must preserve quote values stored before the calculator was removed.
+ await page.getByLabel('Organizasyon Notları (isteğe bağlı)',{exact:true}).fill('Etkinlik notu güncellendi.');
+ await page.getByRole('button',{name:'Organizasyonu Kaydet',exact:true}).click();
+ await expect(page.getByRole('dialog')).not.toBeVisible();
+ await page.getByRole('button').filter({hasText:'Kapora E2E'}).first().click();
  await page.getByRole('button',{name:'Organizasyon Adisyonunu Oluştur',exact:true}).click();await expect(page.getByRole('button',{name:'Adisyonu Aç · Ek Tüketim / Ödeme'})).toBeVisible();
  let f=await(await page.request.get('/api/organizations?id='+v.id)).json();expect(f.ticket.payments).toHaveLength(0);expect(f.ticket.remaining).toBe(800000);
  await page.screenshot({path:'test-results/organization-finance-desktop.png',animations:'disabled'});await page.getByRole('button',{name:'Adisyonu Aç · Ek Tüketim / Ödeme'}).click();await expect(page.getByText('Organizasyon / Servis Bedeli',{exact:true})).toBeVisible();

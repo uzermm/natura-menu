@@ -87,3 +87,17 @@
  .closebook .qe-choices button{font-size:11px}
  .closebook .qe-methods button{gap:4px}
 }
+
+.closebook .qe-staff-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.closebook .quick-entry .qe-staff-add{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid #d5e2d8;border-radius:7px;background:white;font-size:11px;font-weight:600}
+.closebook .qe-staff-form{display:grid;gap:9px;padding:12px;border:1px solid #d5e2d8;border-radius:10px;background:#f0f6f0}
+.closebook .qe-staff-actions{display:flex;gap:6px;flex-wrap:wrap}
+.closebook .qe-staff-actions button{padding:7px 10px;font-size:12px}
+.closebook .qe-staff-actions button:first-child{background:#16533c;border-color:#16533c;color:white}
+.closebook .qe-category{min-width:0}
+.closebook .qe-category>button{width:100%;height:100%}
+.closebook .qe-person{display:flex;min-width:0;border:1px solid #dbe5dc;border-radius:9px;overflow:hidden;background:white}
+.closebook .qe-person[data-selected=true]{border-color:#8baa94;background:#e9f2e9}
+.closebook .qe-choices .qe-person>button{flex:1;min-width:0;border:0;border-radius:0;background:transparent}
+.closebook .qe-choices .qe-person>.qe-staff-remove{flex:0 0 27px;padding:6px 4px;color:#89958b;align-self:stretch}
+.closebook .qe-choices .qe-person>.qe-staff-remove:hover{color:#b33f37;background:#fff0ed}

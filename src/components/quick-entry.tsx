@@ -1,12 +1,12 @@
 'use client';
 import {useEffect,useId,useRef,useState} from 'react';
-import {Banknote,Check,CheckCircle2,CreditCard,Landmark,LoaderCircle,ReceiptText,Users} from 'lucide-react';
+import {Banknote,Check,CheckCircle2,CreditCard,Landmark,LoaderCircle,ReceiptText,Trash2,UserPlus,Users} from 'lucide-react';
 import {categories,methods} from '@/lib/quick-options';
 import {cents} from '@/lib/closing-money';
 import {money} from '@/lib/types';
 
 const url='/api/quick-entry';
-type Options={day:string;owner?:boolean;names?:string[]};
+type Options={day:string;revision:number;owner?:boolean;names?:string[]};
 const formatDate=(day:string)=>day.split('-').reverse().join('.');
 export function QuickEntry(){
  const heading=useId();
@@ -14,6 +14,7 @@ export function QuickEntry(){
  const [pay,setPay]=useState(false),[choice,choose]=useState(''),[method,setMethod]=useState('Nakit');
  const [date,setDate]=useState(''),[extra,setExtra]=useState('');
  const [amount,setAmount]=useState('');
+ const [addingStaff,setAddingStaff]=useState(false),[staffName,setStaffName]=useState('');
  const [busy,lock]=useState(false),[notice,say]=useState(''),[error,warn]=useState('');
  const request=useRef(''),saving=useRef(false),field=useRef<HTMLInputElement>(null);
  useEffect(()=>{
@@ -25,7 +26,7 @@ export function QuickEntry(){
   return ()=>controller.abort();
  },[]);
  function reset(){
-  setExtra('');choose('');setMethod('Nakit');setAmount('');say('');warn('');request.current='';
+  setExtra('');choose('');setMethod('Nakit');setAmount('');say('');warn('');setAddingStaff(false);setStaffName('');request.current='';
  }
  const value=cents(amount);
  const day=(pay&&date)||options?.day;
@@ -43,9 +44,41 @@ export function QuickEntry(){
    })});
    if(response.status===409){warn('Kayıt reddedildi. Tarihi, gün kapanışını ve seçiminizi kontrol edin.');return;}
    if(response.status===403){warn('Kayıt yetkiniz yok.');return;}
-   if(!response.ok||!(await response.json()).saved)throw Error();
+   if(!response.ok)throw Error();
+   const result=await response.json();
+   if(!result.saved)throw Error();
+   setOptions(result);
    reset();say('Kaydedildi · '+summary);
   }catch{warn('Sonuç doğrulanamadı. Bilgileri değiştirmeden tekrar deneyin.');}
+  finally{saving.current=false;lock(false);}
+ }
+ async function manageStaff(action:'staff'|'removeStaff',name:string){
+  if(!options?.owner||saving.current||!name.trim())return;
+  if(action==='removeStaff'&&!confirm(name+' personel listesinden silinsin mi? Geçmiş ücret ve ödeme kayıtları korunacak.'))return;
+  saving.current=true;lock(true);warn('');say('');
+  try{
+   const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,revision:options.revision})});
+   if(response.status===409){
+    const latest=await fetch(url,{cache:'no-store'});
+    if(latest.ok)setOptions(await latest.json());
+    warn('Personel listesi güncellendi. İsim zaten kayıtlı olabilir; kontrol edip tekrar deneyin.');return;
+   }
+   if(response.status===403){warn('Personel düzenleme yetkiniz yok.');return;}
+   if(!response.ok)throw Error();
+   const result=await response.json();
+   if(!result.saved)throw Error();
+   setOptions(result);
+   const key=(n:string)=>n.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
+   if(action==='staff'){
+    reset();
+    choose((result.names as string[]).find(n=>key(n)===key(name))||'');
+    say(name.trim()+' personel listesine eklendi.');
+    field.current?.focus();
+   }else{
+    if(key(choice)===key(name))reset();
+    say(name+' listeden silindi. Geçmiş ödemeleri korundu.');
+   }
+  }catch{warn('Personel işleminin sonucu doğrulanamadı. Sayfayı yenileyip listeyi kontrol edin.');}
   finally{saving.current=false;lock(false);}
  }
  return <section className="quick-entry" aria-labelledby={heading} aria-busy={busy}>
@@ -55,7 +88,7 @@ export function QuickEntry(){
   {error&&<p role="alert" className="qe-error">{error}</p>}
   {notice&&<p role="status" className="qe-success"><CheckCircle2 size={17} aria-hidden="true"/><span>{notice}</span></p>}
   {!options&&!error&&<p role="status" className="qe-loading"><LoaderCircle size={16} className="animate-spin" aria-hidden="true"/>Ödeme alanı yükleniyor…</p>}
-  {options&&<form onSubmit={e=>{e.preventDefault();void save()}}>
+  {options&&<form onSubmit={e=>{e.preventDefault();if(addingStaff)void manageStaff('staff',staffName);else void save()}}>
    <fieldset disabled={busy}>
     {options.owner?<div className="qe-tabs" role="group" aria-label="Ödeme türü">{['Harcama','Personel ücreti'].map((label,i)=>{
      const Icon=i?Users:ReceiptText;
@@ -64,9 +97,18 @@ export function QuickEntry(){
     {pay?<label className="qe-label">Ödeme günü
      <input type="date" required min="2000-01-01" max={options.day} value={date||options.day} onChange={e=>{reset();setDate(e.target.value)}}/></label>
      :<p className="qe-date-note">Harcamalar {formatDate(options.day)} kasa gününe kaydedilir.</p>}
-    <div className="qe-label">{pay?'Personel':'Gider kategorisi'}</div>
-    <div className="qe-choices" role="group" aria-label={pay?'Personel seçimi':'Gider kategorisi'}>{(pay?[...(options.names??[]),'Ekstra personel']:categories).map(n=>
-     <button type="button" key={n} aria-pressed={n===choice} onClick={()=>{choose(n);say('');field.current?.focus()}}><span>{n}</span>{n===choice&&<Check size={13} aria-hidden="true"/>}</button>)}</div>
+    <div className="qe-staff-heading"><span className="qe-label">{pay?'Personel':'Gider kategorisi'}</span>
+     {pay&&options.owner&&<button type="button" className="qe-staff-add" aria-expanded={addingStaff} onClick={()=>{setAddingStaff(v=>!v);setStaffName('');warn('');}}><UserPlus size={15} aria-hidden="true"/>Personel ekle</button>}</div>
+    {pay&&addingStaff&&<div className="qe-staff-form" role="group" aria-label="Yeni personel">
+     <label className="qe-label">Personel adı<input autoFocus maxLength={120} value={staffName} autoComplete="off" placeholder="Adı soyadı" onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void manageStaff('staff',staffName);}}} onChange={e=>setStaffName(e.target.value)}/></label>
+     <div className="qe-staff-actions"><button type="button" disabled={!staffName.trim()} onClick={()=>void manageStaff('staff',staffName)}>Personeli kaydet</button><button type="button" onClick={()=>{setAddingStaff(false);setStaffName('');}}>Vazgeç</button></div>
+    </div>}
+    <div className="qe-choices" role="group" aria-label={pay?'Personel seçimi':'Gider kategorisi'}>{(pay?[...(options.names??[]),'Ekstra personel']:categories).map(n=>{
+     const select=<button type="button" aria-pressed={n===choice} onClick={()=>{choose(n);say('');field.current?.focus()}}><span>{n}</span>{n===choice&&<Check size={13} aria-hidden="true"/>}</button>;
+     return pay?<div key={n} className="qe-person" data-selected={n===choice}>
+      {select}{n!=='Ekstra personel'&&options.owner&&<button type="button" className="qe-staff-remove" aria-label={n+' personelini sil'} title="Personeli listeden sil" onClick={()=>void manageStaff('removeStaff',n)}><Trash2 size={14} aria-hidden="true"/></button>}
+     </div>:<div key={n} className="qe-category">{select}</div>;
+    })}</div>
     {pay&&choice==='Ekstra personel'&&<label className="qe-label">İsim (isteğe bağlı)<input value={extra} maxLength={80} onChange={e=>setExtra(e.target.value)}/></label>}
     <label className="qe-label qe-amount">Tutar (TL)
      <input ref={field} placeholder="0,00" inputMode="decimal" autoComplete="off" required value={amount} onChange={e=>setAmount(e.target.value)}/></label>
@@ -77,7 +119,7 @@ export function QuickEntry(){
      return <button type="button" key={m} aria-pressed={method===m} onClick={()=>setMethod(m)}><Icon size={16} aria-hidden="true"/>{m==='Banka'?'Havale':m}</button>;
     })}</div>
     {pay&&<p className="qe-help">Kapalı güne de ücret eklenebilir. Tahsilatlar değişmez. Nakit ödeme beklenen kasadan düşer.</p>}
-    <button type="submit" disabled={!choice||!value||busy} className="qe-save">{busy?<><LoaderCircle size={17} className="animate-spin" aria-hidden="true"/>Kaydediliyor…</>:<>{pay?'Ücreti kaydet':'Harcamayı kaydet'}{value?<strong>{money(value)}</strong>:<Check size={17} aria-hidden="true"/>}</>}</button>
+    <button type="submit" disabled={!choice||!value||busy||addingStaff} className="qe-save">{busy?<><LoaderCircle size={17} className="animate-spin" aria-hidden="true"/>Kaydediliyor…</>:<>{pay?'Ücreti kaydet':'Harcamayı kaydet'}{value?<strong>{money(value)}</strong>:<Check size={17} aria-hidden="true"/>}</>}</button>
    </fieldset>
   </form>}
  </section>;

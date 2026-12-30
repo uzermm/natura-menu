@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {quickSave,quickOptions} from '../src/lib/quick-entry.ts';
+import {quickSave,quickOptions,quickStaff} from '../src/lib/quick-entry.ts';
 import {canUseQuickEntry} from '../src/lib/quick-options.ts';
 import {todayTR} from '../src/lib/daily-close.ts';
 import {readBook,record} from '../src/lib/debts.ts';
@@ -63,5 +63,37 @@ test('owner supplement after close preserves receipts and temporary staff stays 
  assert.ok(quickSave(db,{...p,id:randomUUID(),method:'Nakit',amount:'600'},'owner',true));
  assert.equal(flow(readBook(db),[],day).cashOut,60000);
  assert.deepEqual(latestClosings(db),before);
+ db.close();
+});
+
+test('staff roster removal preserves wages and rates and supports explicit re-adding',()=>{
+ process.env.NATURA_CLOSING_KEY=randomBytes(32).toString('hex');
+ const db=new DatabaseSync(':memory:'),day=todayTR();
+ assert.ok(record(db,{index:0,action:'rates',revision:0,day,text:'İnci Çelik',amount:'500',unit:'Gün'}));
+ const wage={type:'pay',day,choice:'İnci Çelik',amount:'500',method:'Nakit',note:'',id:randomUUID()};
+ assert.ok(quickSave(db,wage,'owner',true));
+ const before=readBook(db),cash=flow(before,[],day).cashOut;
+ const command={action:'removeStaff',name:'İnci Çelik',revision:before.revision};
+ assert.ok(!quickStaff(db,command,false));
+ assert.ok(!quickStaff(db,{...command,revision:0},true));
+ assert.ok(!quickStaff(db,{...command,amount:'100'},true));
+ assert.ok(quickStaff(db,command,true));
+ const removed=readBook(db);
+ assert.deepEqual(removed.lines,before.lines);
+ assert.equal(flow(removed,[],day).cashOut,cash);
+ assert.deepEqual(quickOptions(removed,day).names,[]);
+ assert.ok(!quickSave(db,{...wage,id:randomUUID()},'owner',true));
+ assert.ok(quickSave(db,wage,'owner',true)); // A retry of a previously saved payment is still safe.
+ assert.equal(readBook(db).lines.length,before.lines.length);
+ assert.ok(!quickStaff(db,{...command,revision:removed.revision},true));
+ assert.ok(quickStaff(db,{action:'staff',name:'  inci   çelik ',revision:removed.revision},true));
+ const restored=readBook(db);
+ assert.equal(quickOptions(restored,day).names.length,1);
+ assert.equal(flow(restored,[],day).cashOut,cash);
+ assert.deepEqual(restored.lines.slice(0,before.lines.length),before.lines);
+ assert.ok(!quickStaff(db,{action:'staff',name:'İNCİ ÇELİK',revision:restored.revision},true));
+ assert.ok(!quickStaff(db,{action:'staff',name:'Ekstra personel',revision:restored.revision},true));
+ assert.ok(!quickStaff(db,{action:'staff',name:'Ali\nVeli',revision:restored.revision},true));
+ assert.ok(!quickStaff(db,{action:'removeStaff',name:'Bulunmayan',revision:restored.revision},true));
  db.close();
 });

@@ -7,7 +7,8 @@ import {categories,methods} from './quick-options.ts';
 
 export function quickOptions(book:Book,day:string){
  const names=new Map<string,string>();
- for(const l of book.lines)if(!l.voided&&['Tarife','Personel'].includes(l.kind)&&l.day<=day)names.set(staffKey(l.name),l.name);
+ const inactive=new Set(book.inactiveStaff??[]);
+ for(const l of book.lines)if(!l.voided&&['Tarife','Personel'].includes(l.kind)&&l.day<=day&&!inactive.has(staffKey(l.name)))names.set(staffKey(l.name),l.name);
  return {day,names:[...names.values()].sort((a,b)=>a.localeCompare(b,'tr'))};
 }
 export function quickSave(d:DatabaseSync,raw:unknown,actor:string,owner=false){
@@ -37,4 +38,13 @@ export function quickSave(d:DatabaseSync,raw:unknown,actor:string,owner=false){
  if(type==='pay'&&(extra||(note===''&&quickOptions(book,day).names.includes(choice))))
   return record(d,{...base,action:'line',kind:'Ücret',note:name},meta);
  return false;
+}
+
+export function quickStaff(d:DatabaseSync,raw:unknown,owner=false){
+ if(!owner||!raw||typeof raw!=='object'||Array.isArray(raw))return false;
+ const data=raw as Record<string,unknown>;
+ if(Object.keys(data).some(k=>!['action','name','revision'].includes(k))||
+   !['staff','removeStaff'].includes(String(data.action))||typeof data.name!=='string'||
+   typeof data.revision!=='number'||!Number.isSafeInteger(data.revision)||data.revision<0)return false;
+ return record(d,{action:String(data.action),note:data.name,revision:data.revision,index:0,day:todayTR()});
 }

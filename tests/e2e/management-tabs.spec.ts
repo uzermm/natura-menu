@@ -48,7 +48,7 @@ test('management tools share the admin shell',async({page,context})=>{
   expect((await kiosk.request.get('/api/ai-manager/debts')).status()).toBe(403);
   expect((await kiosk.request.post('/api/ai-manager/debts',{headers,data:{action:'undo',index:0}})).status()).toBe(403);
   expect((await kiosk.request.get('/api/quick-entry')).status()).toBe(403);
-  for(const action of ['staff','removeStaff'])
+  for(const action of ['staff','updateStaff','removeStaff'])
    expect((await kiosk.request.post('/api/quick-entry',{headers,data:{action,name:'PuantajDemo',revision:book.revision}})).status()).toBe(403);
     const data={type:'pay',id:crypto.randomUUID(),method:'Nakit',choice:'PuantajDemo',day,note:'',amount:'650'};
   expect((await kiosk.request.post('/api/quick-entry',{headers,data})).status()).toBe(403);
@@ -79,8 +79,23 @@ test('management tools share the admin shell',async({page,context})=>{
   const staffPanel=manager.getByRole('region',{name:'Harcama ve Personel',exact:true});
   await staffPanel.getByRole('button',{name:'Personel ekle',exact:true}).click();
   await staffPanel.getByLabel('Personel adı',{exact:true}).fill('Yardımcı E2E');
+  await expect(staffPanel.getByRole('button',{name:'Personeli kaydet',exact:true})).toBeDisabled();
+  await staffPanel.getByLabel('Çalışma şekli',{exact:true}).selectOption('part_time');
+  await staffPanel.getByLabel('Ücret tarifesi',{exact:true}).selectOption('hourly');
+  await staffPanel.getByLabel('Saat ücreti (TL)',{exact:true}).fill('175,50');
+  await staffPanel.getByLabel('İşe giriş tarihi',{exact:true}).fill(day);
   await staffPanel.getByRole('button',{name:'Personeli kaydet',exact:true}).click();
   await expect(staffPanel.getByRole('button',{name:'Yardımcı E2E',exact:true})).toBeVisible();
+  await expect(staffPanel.getByLabel('Seçili personel bilgileri',{exact:true})).toContainText('Yarı zamanlı');
+  await expect(staffPanel.getByLabel('Seçili personel bilgileri',{exact:true})).toContainText('175,50');
+  await staffPanel.getByRole('button',{name:'Personel bilgilerini düzenle',exact:true}).click();
+  await staffPanel.getByLabel('Çalışma şekli',{exact:true}).selectOption('full_time');
+  await staffPanel.getByLabel('Ücret tarifesi',{exact:true}).selectOption('monthly');
+  await expect(staffPanel.getByLabel('Aylık maaş (TL)',{exact:true})).toHaveValue('');
+  await staffPanel.getByLabel('Aylık maaş (TL)',{exact:true}).fill('30000');
+  await staffPanel.getByRole('button',{name:'Bilgileri kaydet',exact:true}).click();
+  await expect(staffPanel.getByLabel('Seçili personel bilgileri',{exact:true})).toContainText('Tam zamanlı');
+  await expect(staffPanel.getByLabel('Seçili personel bilgileri',{exact:true})).toContainText('30.000');
   await staffPanel.getByRole('button',{name:'Yardımcı E2E personelini sil',exact:true}).click();
   await expect(staffPanel.getByRole('button',{name:'Yardımcı E2E',exact:true})).toHaveCount(0);
   await staffPanel.getByRole('button',{name:'PuantajDemo personelini sil',exact:true}).click();
@@ -93,6 +108,10 @@ test('management tools share the admin shell',async({page,context})=>{
   await expect(staffPanel.getByRole('button',{name:'PuantajDemo',exact:true})).toHaveCount(0);
   await staffPanel.getByRole('button',{name:'Personel ekle',exact:true}).click();
   await staffPanel.getByLabel('Personel adı',{exact:true}).fill('PuantajDemo');
+  await staffPanel.getByLabel('Çalışma şekli',{exact:true}).selectOption('full_time');
+  await staffPanel.getByLabel('Ücret tarifesi',{exact:true}).selectOption('monthly');
+  await staffPanel.getByLabel('Aylık maaş (TL)',{exact:true}).fill('32000');
+  await staffPanel.getByLabel('İşe giriş tarihi',{exact:true}).fill(day);
   await staffPanel.getByRole('button',{name:'Personeli kaydet',exact:true}).click();
   await expect(staffPanel.getByRole('button',{name:'PuantajDemo',exact:true})).toHaveCount(1);
   for(const width of [390,320,1440]){
@@ -101,6 +120,10 @@ test('management tools share the admin shell',async({page,context})=>{
    expect(await manager.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
    const entry=manager.getByRole('region',{name:'Harcama ve Personel',exact:true});
    expect(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+   await entry.getByRole('button',{name:'Personel bilgilerini düzenle',exact:true}).click();
+   await expect(entry.getByLabel('Aylık maaş (TL)',{exact:true})).toHaveValue('32000,00');
+   expect(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+   await entry.getByRole('button',{name:'Vazgeç',exact:true}).click();
   }
   // The embedded payment form must not leak into read-only report tabs.
   await manager.getByRole('button',{name:'Kasa hareketleri',exact:true}).click();

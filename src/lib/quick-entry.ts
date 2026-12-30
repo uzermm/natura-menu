@@ -1,3 +1,4 @@
+import {parseStaffProfile,type StaffProfile} from './staff-profile.ts';
 import type {DatabaseSync} from 'node:sqlite';
 import {readBook,record,type Book} from './debts.ts';
 import {todayTR,validDay,latestClosings,requireKey} from './daily-close.ts';
@@ -9,7 +10,10 @@ export function quickOptions(book:Book,day:string){
  const names=new Map<string,string>();
  const inactive=new Set(book.inactiveStaff??[]);
  for(const l of book.lines)if(!l.voided&&['Tarife','Personel'].includes(l.kind)&&l.day<=day&&!inactive.has(staffKey(l.name)))names.set(staffKey(l.name),l.name);
- return {day,names:[...names.values()].sort((a,b)=>a.localeCompare(b,'tr'))};
+ const sorted=[...names.values()].sort((a,b)=>a.localeCompare(b,'tr'));
+ const profiles:Record<string,StaffProfile>=Object.create(null);
+ for(const name of sorted){const p=book.staffProfiles?.[staffKey(name)];if(p)profiles[name]=p;}
+ return {day,names:sorted,...(Object.keys(profiles).length?{profiles}:{})};
 }
 export function quickSave(d:DatabaseSync,raw:unknown,actor:string,owner=false){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return false;
@@ -28,6 +32,7 @@ export function quickSave(d:DatabaseSync,raw:unknown,actor:string,owner=false){
  const existing=[...book.lines,...book.expenses].find(r=>r.requestId===id);
  if(existing)return existing.enteredBy===actor&&!existing.voided&&existing.day===day&&existing.method===method&&existing.amount===cents(amount)&&
   ('kind' in existing?type==='pay'&&existing.name===name&&(extra||note===''):type==='expense'&&existing.category===choice&&existing.note===note.trim());
+ if(type==='pay'&&!extra){const profile=book.staffProfiles?.[staffKey(choice)];if(profile&&day<profile.startDate)return false;}
  const entry=latestClosings(d).find(e=>e.day===day);
  if(entry&&!entry.open&&type!=='pay')return false;
  if(type==='pay'&&day!==todayTR()&&!entry)return false;
@@ -43,8 +48,13 @@ export function quickSave(d:DatabaseSync,raw:unknown,actor:string,owner=false){
 export function quickStaff(d:DatabaseSync,raw:unknown,owner=false){
  if(!owner||!raw||typeof raw!=='object'||Array.isArray(raw))return false;
  const data=raw as Record<string,unknown>;
- if(Object.keys(data).some(k=>!['action','name','revision'].includes(k))||
-   !['staff','removeStaff'].includes(String(data.action))||typeof data.name!=='string'||
-   typeof data.revision!=='number'||!Number.isSafeInteger(data.revision)||data.revision<0)return false;
- return record(d,{action:String(data.action),note:data.name,revision:data.revision,index:0,day:todayTR()});
+ const action=data.action;
+ if(!['staff','updateStaff','removeStaff'].includes(String(action))||
+   Object.keys(data).some(k=>!(action==='removeStaff'?['action','name','revision']:['action','name','revision','profile']).includes(k))||
+   typeof data.name!=='string'||typeof data.revision!=='number'||
+   !Number.isSafeInteger(data.revision)||data.revision<0)return false;
+ const day=todayTR();
+ if(action!=='removeStaff'&&!parseStaffProfile(data.profile,day))return false;
+ return record(d,{action:String(action),note:data.name,revision:data.revision,index:0,day,
+   ...(action!=='removeStaff'?{profile:data.profile}:{})});
 }

@@ -101,3 +101,18 @@
 .closebook .qe-choices .qe-person>button{flex:1;min-width:0;border:0;border-radius:0;background:transparent}
 .closebook .qe-choices .qe-person>.qe-staff-remove{flex:0 0 27px;padding:6px 4px;color:#89958b;align-self:stretch}
 .closebook .qe-choices .qe-person>.qe-staff-remove:hover{color:#b33f37;background:#fff0ed}
+
+.closebook .qe-staff-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.closebook .qe-staff-form select{width:100%;min-width:0;max-width:100%;box-sizing:border-box;border:1px solid #bfd1c7;border-radius:10px;background:white;color:inherit;padding:10px;font-size:13px}
+.closebook .qe-staff-form input{font-size:14px}
+.closebook .qe-staff-form input[readonly]{background:#e8eee8;color:#6c7d71}
+.closebook .qe-profile{padding:11px 12px;border:1px solid #dce7dd;border-radius:10px;background:#f3f7f1}
+.closebook .qe-profile-title{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.closebook .qe-profile-title strong{min-width:0;font-size:12px;overflow-wrap:anywhere}
+.closebook .qe-profile-title button{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;background:transparent;border:0;font-size:11px;white-space:nowrap}
+.closebook .qe-profile dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:9px 0 0}
+.closebook .qe-profile dl>div{min-width:0}
+.closebook .qe-profile dt{font-size:10px;color:#738176}
+.closebook .qe-profile dd{font-size:11px;font-weight:600;margin:3px 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.closebook .qe-profile p{font-size:11px;margin:8px 0 0}
+@media(max-width:360px){.closebook .qe-staff-fields{grid-template-columns:minmax(0,1fr)}}

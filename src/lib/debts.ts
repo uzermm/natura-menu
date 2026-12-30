@@ -29,6 +29,12 @@ export function readBook(d:DatabaseSync):Book{
     else if(event.drop!==undefined)book.rows[event.drop].voided=true;
     else if(event.expense)book.expenses.push(event.expense);
     else if(event.reverse!==undefined)book.expenses[event.reverse].voided=true;
+    else if(event.openingName){
+      const {index,before,after}=event.openingName;
+      const row=book.rows[index];
+      if(!row||row.day||row.name!==before)throw Error('Borç adı doğrulanamadı.');
+      row.name=after;
+    }
     else if(event.openingCorrection){
       const {index,before,after}=event.openingCorrection;
       const row=book.rows[index];
@@ -127,6 +133,14 @@ export function record(d:DatabaseSync,input:{position?:number;color?:string;kind
     if(!amount||typeof day!=='string'||!validDay(day)||typeof category!=='string'||!category.trim()||category.length>50||
       typeof note!=='string'||note.length>200||typeof method!=='string'||!['Nakit','Kart','Banka'].includes(method))return false;
     event={expense:{...meta,category,note,method,day,amount}};
+  }else if(input.action==='renameOpening'){
+    const {index,text}=input;
+    const row=book.rows[index];
+    if(!Number.isSafeInteger(index)||!row||row.day||row.voided||row.paid>=row.amount||typeof text!=='string')return false;
+    const after=text.trim();
+    if(!after||after.length>100||/[\x00-\x1f\x7f]/.test(after)||after===row.name)return false;
+    if(book.rows.some((other,i)=>i!==index&&!other.voided&&other.paid<other.amount&&other.name.toLocaleLowerCase('tr-TR')===after.toLocaleLowerCase('tr-TR')))return false;
+    event={rows:[],openingName:{index,before:row.name,after,stamp:new Date().toISOString()}};
   }else if(input.action==='correctOpening'){
     const {index}=input;
     const row=book.rows[index];

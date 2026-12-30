@@ -12,8 +12,8 @@ export function parseStaffProfile(raw:unknown,today:string):StaffProfile|null{
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
  const p=raw as Record<string,unknown>;
  if(Object.keys(p).some(k=>!['employment','payBasis','amount','startDate'].includes(k))||
-   !['full_time','part_time'].includes(String(p.employment))||
-   !['hourly','monthly'].includes(String(p.payBasis))||
+   typeof p.employment!=='string'||!['full_time','part_time'].includes(p.employment)||
+   typeof p.payBasis!=='string'||!['hourly','monthly'].includes(p.payBasis)||
    typeof p.amount!=='string'||typeof p.startDate!=='string'||
    !validDay(p.startDate)||p.startDate<'2000-01-01'||p.startDate>today)return null;
  const rate=cents(p.amount);

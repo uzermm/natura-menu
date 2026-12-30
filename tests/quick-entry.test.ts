@@ -106,6 +106,7 @@ test('staff profiles validate contract, hourly or monthly rate and start date wi
  const command={action:'staff',name:'Yeni Personel',revision:0,profile};
  for(const patch of [
   undefined,{...profile,employment:'unknown'},{...profile,payBasis:'daily'},
+  {...profile,employment:['part_time']},{...profile,payBasis:['hourly']},
   {...profile,amount:'0'},{...profile,amount:'-10'},{...profile,amount:175},
   {...profile,startDate:'2026-02-30'},{...profile,startDate:'2099-01-01'},
   {...profile,rate:123},{...profile,startDate:''}

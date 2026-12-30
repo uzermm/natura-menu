@@ -1,5 +1,6 @@
 'use client';
 import {Reports} from './reports';
+import {QuickEntry} from '@/components/quick-entry';
 import {Finance} from './finance';
 import {useState} from 'react';
 import {useRouter} from 'next/navigation';
@@ -55,7 +56,7 @@ export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;o
 
     <header><h1>{title}</h1><span>{owner?'İşletme sahibi':'Salt okunur'}</span></header>
     <Finance owner={owner} day={day} today={today}>
-    <div className="cb-grid"><section>
+    <div className={'cb-grid cb-entry-grid'+(owner?'':' cb-entry-readonly')}><section className="cb-receipts" aria-label="Kafe günlük kasası">
       <h2>Kafe günlük kasası</h2>
       <form onSubmit={onDay?event=>{event.preventDefault();onDay(selected);}:undefined} method="get" className="cb-date"><label>Gün <input name="day" type="date" value={selected} onChange={e=>setSelected(e.target.value)} required max={today}/></label><button disabled={busy}>Aç</button></form>
       <p>{selected!==day?'Seçilen günü açmak için Aç düğmesine basın. Görüntülenen gün ':' '}{label(day)} · {closed?'Gün kapalı':last?'Gün açık':'Gün açık · Henüz hareket yok'}</p>
@@ -82,21 +83,22 @@ export function Closing({view,today,owner,onDay,title='Finans'}:{title?:string;o
         {error&&<p role="alert">{error}</p>}
       </>}
       <p>23 Aralık 2026’dan itibaren kafe günü İstanbul saatiyle 05.00’te başlar. Cari tahsilat dahil. Açılış parasını ve kasa transferlerini eklemeyin. Günü kapatmak POS işlemlerini etkilemez.</p>
-    </section><section>
-      <h2>NaturApp ile karşılaştırma</h2>
-      <p>Yalnız nakit ve kart · Bildirilen {fmt(sum)} − sistemde kayıtlı</p>
+    </section>{owner&&<QuickEntry/>}</div><section className="cb-comparison" aria-label="NaturApp ile karşılaştırma">
+      <div className="cb-comparison-copy"><h2>NaturApp ile karşılaştırma</h2>
+      <p>Yalnız nakit ve kart · Bildirilen {fmt(sum)} − sistemde kayıtlı</p></div>
+      <div className="cb-comparison-table">
       <table><thead><tr><th>Tür</th><th>Sistem</th><th>Fark</th></tr></thead>
       <tbody>{(['cash','card'] as const).map((k,i)=>{
         const n=i?b:a;
         return <tr key={k}><th>{i?'Kart':'Nakit'}</th><td>{fmt(pos?.[k]??null)}</td><td>{fmt(pos&&n!==null?n-pos[k]:null)}</td></tr>;
-      })}<tr><th>Toplam</th><td>{fmt(total)}</td><td>{fmt(diff)}</td></tr></tbody></table>
-      <p className="cb-note" aria-live="polite">{!pos?'Bu gün için nakit veya kart hareketi bulunamadı. Kapsamı kontrol et.':
+      })}<tr><th>Toplam</th><td>{fmt(total)}</td><td>{fmt(diff)}</td></tr></tbody></table></div>
+      <div className="cb-comparison-notes"><p className="cb-note" aria-live="polite">{!pos?'Bu gün için nakit veya kart hareketi bulunamadı. Kapsamı kontrol et.':
         sum===null?'Henüz hareket girilmedi.':diff===0?(mismatch?'Toplam eşit, ödeme türleri farklı.':'Her iki tutar da eşleşiyor.'):
         (diff??0)>0?'Bildirilen tahsilat daha yüksek. Eksik kayıt, iade ve saat sınırını kontrol et.':'Sistemdeki tahsilat daha yüksek. Sayımı ve kart raporunu kontrol et.'}</p>
       {changed&&<p role="alert">Sistem tutarları son kayıttan sonra değişti.</p>}
       <p>Dahil edilen cari tahsilat · Nakit {money(ledger.cash)} / Kart {money(ledger.card)}</p>
-      <p>Fark tek başına eksik satış kanıtı değildir. Bildirimler POS satışına eklenmez.</p>
-    </section></div>
+      <p>Fark tek başına eksik satış kanıtı değildir. Bildirimler POS satışına eklenmez.</p></div>
+    </section>
     <section><h2>Son 7 kayıtlı gün</h2>
       {!recent.length&&<p>İlk kapanış kaydedildiğinde burada görünecek.</p>}
       {recent.map(r=><a className="cb-row" key={r.day} href={link(r.day)} onClick={onDay?e=>{e.preventDefault();onDay(r.day);window.scrollTo(0,0);}:undefined}><span>{label(r.day)} · {r.open?'Açık':'Kapalı'}</span><strong>{money(r.cash+r.card+(r.online??0)+(r.meal??0))}</strong>

@@ -58,16 +58,34 @@ test('management tools share the admin shell',async({page,context})=>{
   const manager=await context.newPage();
   manager.on('dialog',d=>d.accept());
   for(const [item,amount] of [['Gıda','86,25'],['PuantajDemo','650']]){
-   await manager.goto('/admin?section=spending');
+   await manager.goto(item==='Gıda'?'/admin?section=management':'/admin?section=spending');
+   await expect(manager).toHaveURL(/section=management/);
+   await expect(manager.getByRole('navigation',{name:'Ana menü'}).getByRole('button',{name:'Hızlı Giriş',exact:true})).toHaveCount(0);
+   await expect(manager.getByRole('region',{name:'Harcama ve Personel',exact:true})).toBeVisible();
    if(item==='PuantajDemo')await manager.getByRole('button',{name:'Personel ücreti'}).click();
    else await expect(manager.getByRole('button',{name:'Banka',exact:true})).toHaveCount(0);
    await expect(manager.getByPlaceholder(/Firma veya fiş no/)).toHaveCount(0);
-   await manager.getByRole('button',{name:item,exact:true}).click();
-   await manager.getByLabel('Tutar (TL)',{exact:true}).fill(amount);
+   const entry=manager.getByRole('region',{name:'Harcama ve Personel',exact:true});
+   await entry.getByRole('button',{name:item,exact:true}).click();
+   await entry.getByLabel('Tutar (TL)',{exact:true}).fill(amount);
    const saved=manager.waitForResponse(r=>r.url().endsWith('/api/quick-entry')&&r.request().method()==='POST');
    await manager.getByRole('button',{name:/^(Harcamayı|Ücreti) kaydet/}).click();
    expect((await saved).status()).toBe(200);
+   await expect(entry.getByRole('status')).toContainText('Kaydedildi');
+   await expect(entry.getByLabel('Tutar (TL)',{exact:true})).toHaveValue('');
   }
+  for(const width of [390,320,1440]){
+   await manager.setViewportSize({width,height:1000});
+   await expect(manager.getByRole('region',{name:'Harcama ve Personel',exact:true})).toBeVisible();
+   expect(await manager.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+   const entry=manager.getByRole('region',{name:'Harcama ve Personel',exact:true});
+   expect(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+  }
+  // The embedded payment form must not leak into read-only report tabs.
+  await manager.getByRole('button',{name:'Kasa hareketleri',exact:true}).click();
+  await expect(manager.getByRole('region',{name:'Harcama ve Personel',exact:true})).not.toBeVisible();
+  await manager.getByRole('button',{name:'Kasa girişi',exact:true}).click();
+  await expect(manager.getByRole('region',{name:'Harcama ve Personel',exact:true})).toBeVisible();
   await manager.close();
   const updated=await (await page.request.get('/api/ai-manager/debts')).json();
   expect(updated.expenses.at(-1)).toMatchObject({enteredBy:'beyoglumutfagi@gmail.com',amount:8625});

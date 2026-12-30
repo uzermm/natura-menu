@@ -28,7 +28,7 @@ export async function POST(req:Request){
   const data=await jsonBody(req);
   const op=await allowed();
   if(!op)return reply({},403);
-  if(data?.action==='staff'||data?.action==='removeStaff'){
+  if(data?.action==='staff'||data?.action==='updateStaff'||data?.action==='removeStaff'){
    if(!transaction(()=>quickStaff(db(),data,true)))return reply({},409);
    const book=readBook(db());
    return reply({saved:true,...quickOptions(book,todayTR()),revision:book.revision,owner:true});

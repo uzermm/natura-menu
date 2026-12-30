@@ -11,12 +11,6 @@ export const radioStations:RadioStation[]=[
     "name": "FIP Jazz",
     "tags": "Caz • Klasik & Modern",
     "url": "https://icecast.radiofrance.fr/fipjazz-midfi.mp3"
-  },
-  {
-    "id": "fip-groove",
-    "name": "FIP Groove",
-    "tags": "Soul • Funk • R&B",
-    "url": "https://icecast.radiofrance.fr/fipgroove-midfi.mp3"
   }
 ];
 export const turkishStations:RadioStation[]=[

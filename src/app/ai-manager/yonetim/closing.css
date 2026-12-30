@@ -25,3 +25,65 @@
 .fin-panel input,.fin-panel select,.fin-panel textarea{max-width:100%;box-sizing:border-box}
 .fin-panel .cb-row{overflow-wrap:anywhere}
 @media(max-width:600px){.fin-panel .cb-fields{grid-template-columns:1fr}.closebook .fin-tabs button{flex-basis:100%}}
+
+/* Unified receipt and payment entry. Keep these rules scoped to the finance screen. */
+.closebook .cb-entry-grid{align-items:start;gap:18px;margin-bottom:18px}
+.closebook .cb-entry-grid>section{min-width:0;margin:0}
+.closebook .cb-entry-readonly{grid-template-columns:minmax(0,1fr)}
+.closebook .cb-receipts>h2{margin-bottom:4px}
+.closebook .cb-receipts .fin-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.closebook .cb-receipts .fin-summary>div{min-width:0;padding:11px 13px;font-size:12px}
+.closebook .cb-receipts .cb-fields{gap:10px}
+.closebook .cb-receipts .cb-fields label{font-size:12px;font-weight:600}
+.closebook .cb-receipts .cb-fields input{min-width:0;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.closebook .quick-entry{background:#fbfdfb;border-color:#cbded2;box-shadow:0 4px 16px #183e3106}
+.closebook .qe-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.closebook .qe-eyebrow{display:block;margin-bottom:3px;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#718575}
+.closebook .qe-heading h2{font-size:19px;line-height:1.3;margin:0}
+.closebook .qe-day{flex-shrink:0;border:1px solid #dce8df;border-radius:7px;background:white;padding:5px 8px;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.closebook .quick-entry p.qe-intro{margin:8px 0 18px;font-size:12px;color:#6c7d71}
+.closebook .quick-entry fieldset{display:grid;min-width:0;gap:12px;margin:0;padding:0;border:0}
+.closebook .qe-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:#eaf1eb}
+.closebook .qe-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:40px;padding:8px;border:0;background:transparent;border-radius:8px;font-size:12px;font-weight:600}
+.closebook .qe-tabs button[aria-pressed=true]{background:white;color:#16533c;box-shadow:0 1px 5px #183e3114}
+.closebook .qe-label{display:grid;gap:6px;min-width:0;font-size:12px;font-weight:600;color:#52695b}
+.closebook .qe-label input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:white}
+.closebook .quick-entry p.qe-date-note{margin:0;font-size:11px;color:#78867b}
+.closebook .qe-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.closebook .qe-choices button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:42px;padding:8px 6px;overflow-wrap:anywhere;background:white;border:1px solid #dbe5dc;border-radius:9px;font-size:12px;font-weight:600;line-height:1.3}
+.closebook .qe-choices button span{min-width:0}
+.closebook .qe-choices button svg{flex-shrink:0}
+.closebook .qe-choices button[aria-pressed=true]{border-color:#8baa94;background:#e9f2e9;color:#16533c}
+.closebook .qe-amount{margin-top:2px}
+.closebook .qe-amount input{font-size:26px;font-weight:700;line-height:1.4;padding:12px 14px;font-variant-numeric:tabular-nums}
+.closebook .qe-amount input::placeholder{color:#a3b2a7;font-weight:500}
+.closebook .qe-methods{display:flex;gap:8px}
+.closebook .qe-methods button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;min-height:42px;padding:8px 5px;border-color:#dbe5dc;background:white;font-size:12px;font-weight:600}
+.closebook .qe-methods button[aria-pressed=true]{border-color:#8baa94;background:#e9f2e9;color:#16533c}
+.closebook .quick-entry p.qe-help{font-size:11px;line-height:1.6;margin:0;color:#718075}
+.closebook .quick-entry .qe-save{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;width:100%;margin-top:3px;padding:12px 15px;background:#16533c;border-color:#16533c;color:white;font-size:13px;font-weight:600}
+.closebook .qe-save strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.closebook .quick-entry p.qe-success{display:flex;gap:8px;align-items:flex-start;background:#e9f4eb;color:#215d38;border:1px solid #cfe5d3;border-radius:10px;padding:11px;font-size:12px;overflow-wrap:anywhere}
+.closebook .qe-success svg{flex-shrink:0}
+.closebook .quick-entry p.qe-error{padding:10px;border:1px solid #f0d9cb;border-radius:9px;background:#fff6f0;font-size:12px}
+.closebook .quick-entry p.qe-loading{display:flex;align-items:center;gap:8px;font-size:12px}
+.closebook .quick-entry button:focus-visible,.closebook .quick-entry input:focus-visible{outline:2px solid #4b805c;outline-offset:2px}
+.closebook .quick-entry button:hover:not(:disabled){filter:brightness(.97)}
+.closebook .cb-comparison{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:start;gap:8px 24px}
+.closebook .cb-comparison-copy p{font-size:12px;margin:7px 0}
+.closebook .cb-comparison-table{min-width:0}
+.closebook .cb-comparison-table th,.closebook .cb-comparison-table td{padding:8px 0;font-size:13px}
+.closebook .cb-comparison-notes{grid-column:1/-1}
+.closebook .cb-comparison-notes p{font-size:12px;margin:8px 0}
+.closebook .cb-comparison-notes .cb-note{padding:10px 12px}
+@media(max-width:780px){
+ .closebook .cb-entry-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+ .closebook .cb-comparison{grid-template-columns:minmax(0,1fr);gap:8px}
+ .closebook .cb-comparison-notes{grid-column:auto}
+}
+@media(max-width:360px){
+ .closebook .qe-heading{align-items:flex-start;flex-wrap:wrap}
+ .closebook .qe-choices{gap:5px}
+ .closebook .qe-choices button{font-size:11px}
+ .closebook .qe-methods button{gap:4px}
+}

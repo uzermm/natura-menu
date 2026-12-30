@@ -7,7 +7,7 @@ import {radioStations,turkishStations,stations as list,scheduledStation,type Rad
 export function RadioControl(){
  const [selected,setSelected]=useState('akustik'),[volume,setVolume]=useState(50),[status,setStatus]=useState('Kapalı'),[active,setActive]=useState(false),[error,setError]=useState('');
  const [failedIds,setFailedIds]=useState<string[]>([]);
- const [auto,setAuto]=useState(false),ready=useRef(false);
+ const [auto,setAuto]=useState(false),[ready,setReady]=useState(false);
  const audio=useRef<HTMLAudioElement|null>(null),duckUntil=useRef(0),restoreTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),level=useRef(volume);level.current=volume;
  useEffect(()=>{const alert=(event:Event)=>{const duration=Number((event as CustomEvent).detail?.duration);if(!Number.isFinite(duration))return;duckUntil.current=Math.max(duckUntil.current,Date.now()+Math.max(500,Math.min(30000,duration)));if(audio.current)audio.current.muted=true;clearTimeout(restoreTimer.current);restoreTimer.current=setTimeout(()=>{duckUntil.current=0;if(audio.current){audio.current.muted=false;audio.current.volume=level.current/100;}},duckUntil.current-Date.now());};window.addEventListener('natura:alert-sound',alert);return()=>{clearTimeout(restoreTimer.current);window.removeEventListener('natura:alert-sound',alert);};},[]);
 
@@ -18,11 +18,12 @@ export function RadioControl(){
    else if(list.some(s=>s.id===saved.station))setSelected(saved.station);
    if(Number.isFinite(saved.volume))setVolume(Math.max(0,Math.min(100,saved.volume)));
   }catch{}
+  setReady(true);
  },[]);
  useEffect(()=>{
-  if(!ready.current){ready.current=true;return;}
+  if(!ready)return;
   try{localStorage.setItem('natura-radio',JSON.stringify({station:selected,volume,auto}));}catch{}
- },[selected,volume,auto]);
+ },[selected,volume,auto,ready]);
  useEffect(()=>{
   if(!auto)return;
   const sync=()=>setSelected(scheduledStation().id);
@@ -92,7 +93,7 @@ export function RadioControl(){
     if(e.target.value==='auto'){setAuto(true);setError('');setSelected(scheduledStation().id);}
     else choose(list.find(s=>s.id===e.target.value)!);
    }}>
-   <option value="auto">Oto · {list.find(s=>s.id===selected)?.name}</option>
+   <option value="auto">{auto?'Oto · '+list.find(s=>s.id===selected)?.name:'Otomatik · Saat programı'}</option>
    <optgroup label="Türkçe">{turkishStations.map(option)}</optgroup>
    <optgroup label="Yabancı">{radioStations.map(option)}</optgroup>
   </select>

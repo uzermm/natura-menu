@@ -108,6 +108,7 @@ export function createRadioPlayback(options:Options){
   wake(){
    if(disposed||!started||!online()||phase==='blocked')return;
    if(phase==='offline'||phase==='reconnecting'){connect();return;}
+   if(phase==='connecting')return;
    const a=current;if(!a)return;
    progress(a);
    if(a.paused||a.ended||phase==='waiting'||(Number.isFinite(a.currentTime)&&now()-lastProgress>=stallTimeout))connect();

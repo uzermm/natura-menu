@@ -105,3 +105,12 @@ test('a late rejected play promise cannot restart a manually stopped player',asy
  p.start();p.stop();reject(Error('late failure'));await Promise.resolve();clock.advance(60000);
  assert.equal(attached,null);assert.equal(states.length,1);assert.equal(clock.jobs.size,0);
 });
+
+test('simultaneous wake events do not interrupt a connection that is still starting',()=>{
+ const f=fixture({autoPlay:false});f.clock.time=1000000;f.player.start();
+ for(let i=0;i<5;i++)f.player.wake();
+ assert.equal(f.audios.length,1);assert.equal(f.phase(),'connecting');
+ f.clock.advance(19999);assert.equal(f.audios.length,1);
+ f.clock.advance(1);assert.equal(f.phase(),'reconnecting');
+ f.player.stop();
+});

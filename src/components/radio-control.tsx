@@ -1,13 +1,15 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {Play,Square,SkipBack,SkipForward,Volume2} from 'lucide-react';
+import {createRadioPlayback,type RadioPlayback} from '@/lib/radio-playback';
 import {radioStations,turkishStations,stations as list,scheduledStation,type RadioStation} from '@/lib/radio-stations';
 
-// One native audio decoder, created only by a play gesture. No polling or analyser.
+// One native decoder, created only after play. No server polling or audio analyser.
 export function RadioControl(){
  const [selected,setSelected]=useState('akustik'),[volume,setVolume]=useState(50),[status,setStatus]=useState('Kapalı'),[active,setActive]=useState(false),[error,setError]=useState('');
  const [failedIds,setFailedIds]=useState<string[]>([]);
  const [auto,setAuto]=useState(false),[ready,setReady]=useState(false);
+ const playback=useRef<RadioPlayback|null>(null);
  const audio=useRef<HTMLAudioElement|null>(null),duckUntil=useRef(0),restoreTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),level=useRef(volume);level.current=volume;
  useEffect(()=>{const alert=(event:Event)=>{const duration=Number((event as CustomEvent).detail?.duration);if(!Number.isFinite(duration))return;duckUntil.current=Math.max(duckUntil.current,Date.now()+Math.max(500,Math.min(30000,duration)));if(audio.current)audio.current.muted=true;clearTimeout(restoreTimer.current);restoreTimer.current=setTimeout(()=>{duckUntil.current=0;if(audio.current){audio.current.muted=false;audio.current.volume=level.current/100;}},duckUntil.current-Date.now());};window.addEventListener('natura:alert-sound',alert);return()=>{clearTimeout(restoreTimer.current);window.removeEventListener('natura:alert-sound',alert);};},[]);
 
@@ -31,54 +33,47 @@ export function RadioControl(){
   document.addEventListener('visibilitychange',sync);
   return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',sync);};
  },[auto]);
- function stop(){setActive(false);setStatus('Kapalı');setError('');}
+ function stop(){playback.current?.stop();setActive(false);setStatus('Kapalı');setError('');}
  function start(){if(auto)setSelected(scheduledStation().id);setError('');setActive(true);}
  useEffect(()=>{
   if(!active)return;
   const station=list.find(s=>s.id===selected)!;
-  let disposed=false,retries=0;
-  let timer:ReturnType<typeof setTimeout>|undefined;
-  function release(){
-   clearTimeout(timer);
-   const a=audio.current;if(!a)return;
-   audio.current=null;
-   a.onplaying=a.onwaiting=a.onstalled=a.onerror=a.onended=null;
-   a.pause();a.removeAttribute('src');a.load();
-  }
-  function connect(){
-   if(disposed)return;
-   const a=new Audio();audio.current=a;a.preload='none';
-   a.volume=level.current/100;a.muted=duckUntil.current>Date.now();
-   setStatus('Bağlanıyor…');
-   function fail(blocked=false){
-    if(disposed||audio.current!==a)return;
-    release();
-    if(!blocked&&retries<2){
-     setStatus('Yeniden bağlanıyor…');
-     timer=setTimeout(connect,++retries*2500);return;
+  const player=createRadioPlayback({
+   url:station.url,
+   online:()=>navigator.onLine!==false,
+   createAudio:()=>new Audio(),
+   onAudio:a=>{
+    audio.current=a;
+    if(a){a.preload='none';a.volume=level.current/100;a.muted=duckUntil.current>Date.now();}
+   },
+   onState:state=>{
+    const labels={connecting:'Bağlanıyor…',playing:'Çalıyor',waiting:'Yayın bekleniyor…',reconnecting:'Yeniden bağlanıyor…',offline:'İnternet bağlantısı bekleniyor…',blocked:'Başlatma bekleniyor'};
+    setStatus(labels[state.phase]);
+    if(state.phase==='playing'){
+     setFailedIds(ids=>ids.filter(id=>id!==selected));setError('');
+    }else if(state.phase==='reconnecting'&&state.attempt>=3){
+     setFailedIds(ids=>[...new Set([...ids,selected])]);
+    }else if(state.phase==='blocked'){
+     setActive(false);setError('Yayını sürdürmek için başlat düğmesine dokunun.');
     }
-    if(!blocked)setFailedIds(ids=>[...new Set([...ids,selected])]);
-    stop();setError(blocked?'Oynatmak için başlat düğmesine dokunun.':station.name+' açılamadı. Tekrar deneyin veya başka kanal seçin.');
    }
-   function wait(){
-    if(disposed||audio.current!==a||timer!==undefined)return;
-    setStatus('Yayın bekleniyor…');timer=setTimeout(()=>fail(),15000);
-   }
-   a.onplaying=()=>{
-    if(disposed||audio.current!==a)return;
-    clearTimeout(timer);timer=undefined;retries=0;
-    setFailedIds(ids=>ids.filter(id=>id!==selected));setStatus('Çalıyor');
-   };
-   a.onwaiting=wait;a.onstalled=()=>{if(a.readyState<3)wait();};
-   a.onerror=a.onended=()=>fail();
-   timer=setTimeout(()=>fail(),15000);
-   a.src=station.url;
-   void a.play().catch(e=>fail(e?.name==='NotAllowedError'));
-  }
-  connect();
-  return()=>{disposed=true;release();};
+  });
+  playback.current=player;
+  const wake=()=>player.wake();
+  const visible=()=>{if(!document.hidden)player.wake();};
+  const offline=()=>player.offline();
+  window.addEventListener('online',wake);window.addEventListener('offline',offline);
+  window.addEventListener('pageshow',wake);window.addEventListener('focus',wake);
+  document.addEventListener('visibilitychange',visible);
+  player.start();
+  return()=>{
+   window.removeEventListener('online',wake);window.removeEventListener('offline',offline);
+   window.removeEventListener('pageshow',wake);window.removeEventListener('focus',wake);
+   document.removeEventListener('visibilitychange',visible);
+   player.stop();if(playback.current===player)playback.current=null;
+  };
  },[active,selected]);
- function choose(station:RadioStation){setAuto(false);setError('');setSelected(station.id);}
+ function choose(station:RadioStation){setAuto(false);setError('');if(station.id===selected)playback.current?.wake();setSelected(station.id);}
  function step(delta:number){const index=list.findIndex(s=>s.id===selected);choose(list[(index+delta+list.length)%list.length]);}
  const option=(s:RadioStation)=><option key={s.id} value={s.id}>{failedIds.includes(s.id)?'⚠ ':''}{s.name}</option>;
  return <div className="header-radio" aria-label="Kafe radyosu">

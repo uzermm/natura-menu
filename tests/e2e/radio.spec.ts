@@ -10,3 +10,50 @@ test('radio is idle until played, survives panel navigation, disconnects on stop
  await page.getByRole('button',{name:'Radyoyu durdur',exact:true}).click();expect(await page.evaluate(()=>(window as any).__radio.src)).toBe('');await expect(page.locator('.header-radio').getByRole('status')).toHaveText('Kapalı');await page.keyboard.press('Escape');
  for(const role of ['cashier','waiter','kitchen']){const username='radio.'+role;const saved=await page.request.post('/api/admin/users',{headers:{Origin:origin},data:{name:username,username,role,password:'1234',is_active:true}});expect(saved.ok()).toBeTruthy();const ctx=await browser.newContext({baseURL:origin});try{await ctx.request.post('/api/auth/login',{headers:{Origin:origin},data:{username,password:'1234'}});const p=await ctx.newPage();await p.goto('/admin');await expect(p.getByRole('button',{name:'Radyoyu başlat',exact:true})).toHaveCount(role==='cashier'?1:0);}finally{await ctx.close();}}
 });
+
+test('radio recovers after repeated dropouts and network restoration without overriding stop or alert muting',async({page})=>{
+ test.setTimeout(60000);
+ expect((await page.request.post('/api/auth/login',{headers:{Origin:origin},data:{username:'beyoglumutfagi@gmail.com',password:process.env.E2E_PASSWORD||'natura-e2e-local-12345'}})).ok()).toBeTruthy();
+ await page.addInitScript(()=>{
+  const state={created:0,plays:0,online:true,src:'',audio:null as any};
+  (window as any).__radioRecovery=state;
+  Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>state.online});
+  (window as any).Audio=class{
+   volume=1;muted=false;preload='';paused=true;readyState=4;
+   onplaying:any;onwaiting:any;onstalled:any;onerror:any;onended:any;onpause:any;ontimeupdate:any;
+   constructor(){state.created++;state.audio=this;}
+   set src(value:string){state.src=value;}
+   play(){state.plays++;this.paused=false;this.onplaying?.();return Promise.resolve();}
+   pause(){this.paused=true;this.onpause?.();}
+   removeAttribute(){state.src='';}
+   load(){}
+  };
+ });
+ await page.goto('/admin?section=onlineOrders');
+ const radio=page.getByLabel('Kafe radyosu',{exact:true});
+ await page.getByRole('button',{name:'Radyoyu başlat',exact:true}).click();
+ await expect(radio.getByRole('status')).toHaveText('Çalıyor');
+ for(const expected of [2,3,4]){
+  await page.evaluate(()=>{window.dispatchEvent(new CustomEvent('natura:alert-sound',{detail:{duration:30000}}));(window as any).__radioRecovery.audio.onerror?.();});
+  await expect(radio.getByRole('status')).toHaveText('Yeniden bağlanıyor…');
+  await expect.poll(()=>page.evaluate(()=>(window as any).__radioRecovery.created),{timeout:15000}).toBe(expected);
+  await expect(radio.getByRole('status')).toHaveText('Çalıyor');
+  expect(await page.evaluate(()=>(window as any).__radioRecovery.audio.muted)).toBe(true);
+  await expect(page.getByRole('button',{name:'Radyoyu durdur',exact:true})).toBeVisible();
+ }
+ await page.evaluate(()=>{
+  const s=(window as any).__radioRecovery;s.online=false;
+  window.dispatchEvent(new Event('offline'));s.audio.onerror?.();
+ });
+ await expect(radio.getByRole('status')).toHaveText('İnternet bağlantısı bekleniyor…');
+ const before=await page.evaluate(()=>(window as any).__radioRecovery.created);
+ await page.evaluate(()=>{(window as any).__radioRecovery.online=true;window.dispatchEvent(new Event('online'));});
+ await expect.poll(()=>page.evaluate(()=>(window as any).__radioRecovery.created)).toBe(before+1);
+ await expect(radio.getByRole('status')).toHaveText('Çalıyor');
+ await page.getByRole('button',{name:'Radyoyu durdur',exact:true}).click();
+ const stopped=await page.evaluate(()=>(window as any).__radioRecovery.created);
+ await page.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
+ await expect(radio.getByRole('status')).toHaveText('Kapalı');
+ expect(await page.evaluate(()=>(window as any).__radioRecovery.created)).toBe(stopped);
+ expect(await page.evaluate(()=>(window as any).__radioRecovery.src)).toBe('');
+});

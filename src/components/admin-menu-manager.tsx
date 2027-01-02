@@ -1,7 +1,7 @@
 'use client';
 import {MenuQuality} from './menu-quality';
 import { useState } from 'react';
-import { ArrowDown,ArrowUp,ChefHat,ChevronDown,Eye,EyeOff,Layers,Pencil,Plus,Search,Trash2 } from 'lucide-react';
+import { ArrowDown,ArrowUp,ChefHat,ChevronDown,Eye,EyeOff,Layers,Pencil,Plus,Power,Search,Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
@@ -11,12 +11,12 @@ type Props={
  categories:Category[];busy:boolean;
  onEditCategory:(category:Category)=>void;onDeleteCategory:(category:Category)=>void;
  onAddItem:(category:Category)=>void;onEditItem:(item:Item)=>void;onDeleteItem:(item:Item)=>void;
- onToggleItem:(item:Item)=>void;onToggleCategory:(category:Category)=>void;onMoveCategory:(id:string,direction:number)=>void;
+ onToggleItemActive:(item:Item)=>void;onToggleItem:(item:Item)=>void;onToggleCategory:(category:Category)=>void;onMoveCategory:(id:string,direction:number)=>void;
  onMoveItem:(item:Item,direction:number)=>void;onBulkPrices:(categoryId:string)=>void;
 };
 const normalize=(text:string)=>text.toLocaleLowerCase('tr-TR');
 
-export default function AdminMenuManager({categories,busy,onEditCategory,onDeleteCategory,onAddItem,onEditItem,onDeleteItem,onToggleItem,onToggleCategory,onMoveCategory,onMoveItem,onBulkPrices}:Props){
+export default function AdminMenuManager({categories,busy,onEditCategory,onDeleteCategory,onAddItem,onEditItem,onDeleteItem,onToggleItemActive,onToggleItem,onToggleCategory,onMoveCategory,onMoveItem,onBulkPrices}:Props){
  const [query,setQuery]=useState(''),[expanded,setExpanded]=useState<string[]>([]);
  const search=normalize(query.trim());
  const matchesItem=(item:Item,text=search)=>normalize(`${item.name} ${item.description}`).includes(text);
@@ -52,6 +52,7 @@ export default function AdminMenuManager({categories,busy,onEditCategory,onDelet
        <div className="flex w-full flex-wrap items-center justify-end gap-1 border-t pt-2 sm:w-auto sm:border-0 sm:pt-0">
         <Button variant="ghost" size="icon" disabled={busy||c.items[0]?.id===item.id} aria-label={`${item.name} yukarı taşı`} onClick={()=>onMoveItem(item,-1)}><ArrowUp size={16}/></Button>
         <Button variant="ghost" size="icon" disabled={busy||c.items.at(-1)?.id===item.id} aria-label={`${item.name} aşağı taşı`} onClick={()=>onMoveItem(item,1)}><ArrowDown size={16}/></Button>
+        <Button type="button" variant="outline" disabled={busy} aria-pressed={item.is_active} aria-label={item.name+' ürününü '+(item.is_active?'pasif':'aktif')+' yap'} title="Kasa ve QR menüde satış durumunu değiştir" className={item.is_active?'border-[#adc5a1] bg-[#eef5eb] text-[#315b3f] hover:bg-[#e4eedf]':'border-[#d5d8cf] bg-[#f3f3ef] text-[#626b5c] hover:bg-[#e9ece4]'} onClick={()=>onToggleItemActive(item)}><Power size={16} aria-hidden="true"/>{item.is_active?'Aktif':'Pasif'}</Button>
         <Button variant="outline" disabled={busy} aria-label={`${item.name} QR menüde ${item.qr_visible===false?'göster':'gizle'}`} onClick={()=>onToggleItem(item)}>{item.qr_visible===false?<EyeOff size={16}/>:<Eye size={16}/>}QR menüde {item.qr_visible===false?'göster':'gizle'}</Button>
         <Button variant="outline" disabled={busy} className="max-[359px]:size-9 max-[359px]:p-0" aria-label={`${item.name} ürününü düzenle`} onClick={()=>onEditItem(item)}><Pencil size={15}/><span className="hidden min-[360px]:inline">Düzenle</span></Button>
         <Button variant="ghost" size="icon" disabled={busy} className="text-red-600" aria-label={`${item.name} ürününü sil`} onClick={()=>onDeleteItem(item)}><Trash2 size={16}/></Button>
